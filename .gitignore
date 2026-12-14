@@ -1,0 +1,17 @@
+# Forensic output contains personal data (paths, user names, installed software, browsing artifacts).
+# NEVER commit it.
+Reports/
+*.log
+_work/
+
+# Sysinternals binaries are downloaded by the user from Microsoft, not redistributed here
+tools/*.exe
+tools/*.zip
+
+# Editor / OS noise
+.vscode/
+.idea/
+*.swp
+Thumbs.db
+desktop.ini
+.claude/
