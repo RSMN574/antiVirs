@@ -135,17 +135,21 @@ public sealed class OpenFileTests : IDisposable
     private readonly Sandbox box = new();
     public void Dispose() => box.Dispose();
 
-    [Fact]
-    public void FilesOpenForReadingInAnotherProgramAreListed()
+    [Theory]
+    [InlineData("cmd.exe", "/d /q /s /c \"findstr text < \"{0}\"\"")]
+    [InlineData("findstr.exe", "text \"{0}\"")]
+    public void FilesOpenForReadingInAnotherProgramAreListed(string program, string arguments)
     {
-        var path = box.Write("報告 1.docx", "x");
-        // findstr keeps its input file open while it waits for us to read its output.
+        var path = box.Write("보고서 1.docx", "x");
+        // cmd opens the file and holds it while findstr waits for us to read its output. Given the name itself, findstr
+        // could not open it on a Windows whose code page lacks these letters.
         File.WriteAllText(path, string.Concat(Enumerable.Repeat("line of text\r\n", 50000)));
-        using var reader = Process.Start(new ProcessStartInfo("findstr.exe", $"text \"{path}\"") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true })!;
+        using var reader = Process.Start(new ProcessStartInfo(program, string.Format(arguments, path)) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true })!;
         try
         {
-            var seen = SpinWait.SpinUntil(() => OpenFiles.Of(reader.Id).Contains(path, StringComparer.OrdinalIgnoreCase), 5000);
-            Assert.True(seen);
+            var files = new List<string>();
+            var seen = SpinWait.SpinUntil(() => (files = OpenFiles.Of(reader.Id)).Contains(path, StringComparer.OrdinalIgnoreCase), 5000);
+            Assert.True(seen, $"wanted {path}; exited: {reader.HasExited}; saw: {string.Join(" | ", files)}; own: {string.Join(" | ", OpenFiles.Of(Environment.ProcessId).Take(5))}");
         }
         finally { reader.Kill(entireProcessTree: true); }
     }
@@ -212,7 +216,12 @@ public sealed class FileTraceTests : IDisposable
         long sent = 0;
         using var trace = FileTrace.Start(p => p.EndsWith(".docx", StringComparison.OrdinalIgnoreCase), (_, file) => reads.Add(file),
             (id, bytes) => { if (id == Environment.ProcessId) Interlocked.Add(ref sent, bytes); }, _ => { });
-        if (!Environment.IsPrivilegedProcess) { Assert.Null(trace); return; }
+        if (!Environment.IsPrivilegedProcess)
+        {
+            Assert.Null(Environment.GetEnvironmentVariable("GITHUB_ACTIONS"));       // there it must really run
+            Assert.Null(trace);
+            return;
+        }
         Assert.NotNull(trace);
         using var udp = new UdpClient();
         var seen = SpinWait.SpinUntil(() =>
