@@ -32,3 +32,28 @@ jobs:
       - name: Unit tests
         shell: powershell
         run: powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\Test-FxHelpers.ps1
+
+  app:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Tests
+        run: dotnet test app/AntiVirs.slnx --nologo
+
+      - name: Build the release package
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File .\app\publish.ps1
+
+  feed:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Tests
+        working-directory: feed
+        run: python3 -m unittest -q test_build_feed

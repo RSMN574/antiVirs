@@ -1,24 +1,87 @@
 <div align="center">
 
-# 🔍 antiVirs — Windows 資訊竊取程式唯讀鑑識工具
+# 🛡️ antiVirs
 
-**只回答一個問題：「這台 Windows 電腦是不是被資訊竊取程式 (Infostealer) 入侵了？」**
+**開放原始碼的 Windows 防毒輔助程式與資訊竊取程式鑑識工具**
 
-RedLine · Lumma · Vidar · Raccoon · StealC · AMOS/Atomic · ClickFix 假 CAPTCHA · 惡意 npm / Python / Node.js 套件
+即時檢查新檔案 · 由你決定的隔離區 · 每小時更新漏洞資料，找出電腦裡該更新的軟體
 
 [![CI](https://github.com/RSMN574/antiVirs/actions/workflows/ci.yml/badge.svg)](https://github.com/RSMN574/antiVirs/actions/workflows/ci.yml)
+[![漏洞資料](https://github.com/RSMN574/antiVirs/actions/workflows/feed.yml/badge.svg)](https://github.com/RSMN574/antiVirs/actions/workflows/feed.yml)
 [![Release](https://img.shields.io/github/v/release/RSMN574/antiVirs)](https://github.com/RSMN574/antiVirs/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-![PowerShell 5.1](https://img.shields.io/badge/PowerShell-5.1%2B-5391FE?logo=powershell&logoColor=white)
 ![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?logo=windows&logoColor=white)
-![零相依](https://img.shields.io/badge/%E7%9B%B8%E4%BE%9D%E5%A5%97%E4%BB%B6-%E7%84%A1-brightgreen)
-![唯讀](https://img.shields.io/badge/%E6%A8%A1%E5%BC%8F-100%25%20%E5%94%AF%E8%AE%80-blue)
 
 [English](README.md) | **繁體中文**
 
 </div>
 
 ---
+
+這個專案有兩個獨立的工具：
+
+| | 做什麼 | 會更動電腦嗎？ |
+|---|---|---|
+| **[桌面程式](#桌面程式)**（`app/`） | 掃描、監控新威脅、找出有漏洞的軟體 | 只有在你確認隔離時 |
+| **[鑑識工具](#鑑識工具)**（PowerShell） | 產生一次性報告：「這台電腦是不是被資訊竊取程式入侵了？」 | 不會，全程唯讀 |
+
+# 桌面程式
+
+到 [Releases](https://github.com/RSMN574/antiVirs/releases/latest) 下載壓縮檔，解壓縮後執行 `antiVirs.exe`。不需要安裝，也不需要系統管理員權限。
+
+> 程式沒有程式碼簽章，所以 Windows SmartScreen 會跳出警告。你可以比對發佈頁上的 SHA-256，或[自己編譯](#編譯桌面程式)。
+
+- **掃描**：快速、完整，或自選資料夾。使用雜湊特徵碼、內容規則、數位簽章、行為特徵，以及 Windows 內建的防毒功能（AMSI 與 Microsoft Defender）。
+- **即時監控**：下載、桌面、暫存與啟動資料夾的新檔案、剛啟動的程式，以及新增的開機自動執行項目。
+- **隔離區**：檔案加密保存，可以還原，而且一定要你確認才會執行。程式不會自動刪除任何東西，也會拒絕隔離 Windows 元件和有 Microsoft 簽章的檔案。
+- **漏洞**：拿 Windows 版本和已安裝的軟體比對公開漏洞資料。已遭利用的排最前面，再依利用機率（EPSS）和嚴重程度（CVSS）排序。
+
+## 做不到的事
+
+- **它不能取代 Microsoft Defender，請保持 Defender 開啟。** 要在程式執行**之前**攔截，需要經 Microsoft 簽署的核心驅動程式。本程式在一般使用者模式執行，會在檔案出現或程式啟動之後立刻檢查。
+- **漏洞資料不是病毒碼。** CVE 說明哪個軟體有漏洞，不能用來辨識惡意程式。軟體有漏洞，也不代表你已經被攻擊。
+- 沒有設定 abuse.ch 金鑰時，內建特徵碼很少，主要依靠行為特徵、AMSI 和 Defender。
+- 只有認得出來的軟體才能檢查漏洞，程式會顯示認得幾個。Office 隨選即用版和 Java 不比對版本。
+- 沒有發現問題，不代表電腦一定乾淨。
+
+## 資料來源
+
+GitHub Actions 每小時重新整理資料，程式每小時檢查一次有沒有新版。GitHub 的排程有時會延遲。
+
+| 來源 | 用途 |
+|---|---|
+| [NVD](https://nvd.nist.gov/) | 嚴重程度與受影響版本 |
+| [CVE.org](https://www.cve.org/) | NVD 還沒分析的新 CVE |
+| [CISA KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) | 已確認遭到利用的漏洞 |
+| [FIRST EPSS](https://www.first.org/epss/) | 被利用的機率 |
+| [MalwareBazaar](https://bazaar.abuse.ch/)（選用） | 近期惡意程式的 SHA-256。需要你自己的免費 abuse.ch Auth-Key，金鑰會加密存在你的電腦 |
+
+本產品使用 NVD API 的資料，但未經 NVD 認可或認證。
+
+## 隱私
+
+軟體清單**只在你的電腦上**比對，不會上傳。antiVirs 沒有遙測，也不上傳檔案，只會下載上面的公開資料。Microsoft Defender 依照你的 Windows 設定運作，可能包含雲端檢查。
+
+## 編譯桌面程式
+
+需要 [.NET 10 SDK](https://dotnet.microsoft.com/download)。
+
+```powershell
+dotnet test app\AntiVirs.slnx
+powershell -NoProfile -ExecutionPolicy Bypass -File .\app\publish.ps1
+```
+
+結果會放在 `dist\`。漏洞資料由 `feed/build_feed.py` 產生，只使用 Python 標準函式庫。
+
+---
+
+# 鑑識工具
+
+**全程唯讀，只回答一個問題：「這台 Windows 電腦是不是被資訊竊取程式 (Infostealer) 入侵了？」**
+
+RedLine · Lumma · Vidar · Raccoon · StealC · AMOS/Atomic · ClickFix 假 CAPTCHA · 惡意 npm / Python / Node.js 套件
+
+桌面程式的壓縮檔已經包含這個工具，放在 `forensics` 資料夾，也可以從程式的設定頁執行。
 
 ## 為什麼需要這個工具
 
@@ -46,8 +109,8 @@ RedLine · Lumma · Vidar · Raccoon · StealC · AMOS/Atomic · ClickFix 假 CA
 
 **方法一：下載發佈版（最簡單）**
 
-1. 到 [Releases](https://github.com/RSMN574/antiVirs/releases/latest) 下載 `antiVirs-v1.0.0.zip` 並解壓縮。
-2. 雙擊 **`Run-Forensics.cmd`**。
+1. 到 [Releases](https://github.com/RSMN574/antiVirs/releases/latest) 下載壓縮檔並解壓縮。
+2. 雙擊 `forensics` 資料夾裡的 **`Run-Forensics.cmd`**。
 3. 完成後會自動開啟報告：`Reports\<時間>_<電腦名稱>\Report.html`
 
 **方法二：用 git 下載**
@@ -145,8 +208,9 @@ tests\Test-FxHelpers.ps1          自我測試
 - 🌐 報告的英文（或其他語言）在地化
 - 🧬 在 `config/indicators.json` 新增指標（竊取程式家族、C2 網域、錢包擴充功能 ID）
 - 🧪 整合測試，以及**移除個人資料後**的誤報回報
+- 🧩 在 `feed/catalog.json` 加入更多軟體，讓桌面程式認得出來
 
-請先閱讀 [CONTRIBUTING.md](CONTRIBUTING.md)。唯讀原則沒有例外。
+請先閱讀 [CONTRIBUTING.md](CONTRIBUTING.md)。鑑識工具的唯讀原則沒有例外。
 
 > ⚠️ 回報問題時**請勿貼上完整報告**。`Reports\` 內含使用者名稱、檔案路徑、已安裝軟體與瀏覽痕跡等個人資料。
 

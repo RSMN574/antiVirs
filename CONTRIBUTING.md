@@ -1,8 +1,24 @@
 # Contributing
 
-Thanks for helping! This project has a few hard rules that every change must respect.
+Thanks for helping! The repository has two tools with different rules.
 
-## Non-negotiable rules
+## Desktop app (`app/`, `feed/`)
+
+1. **The user decides.** Nothing is quarantined, stopped or deleted without a confirmation. Never delete automatically.
+2. **Never lose a file.** Remove the original only after the quarantined copy has been read back and verified.
+3. **Leave Windows alone.** Refuse Windows components and files signed by Microsoft.
+4. **The software list, files and paths stay on the PC.** No telemetry, no uploads.
+5. **Be honest.** Never claim "your PC is safe", and never present a CVE as an infection.
+6. **Being unsigned is not enough.** A suspicious verdict needs at least two independent signals.
+
+```powershell
+dotnet test app\AntiVirs.slnx
+cd feed; python -m unittest test_build_feed
+```
+
+To teach the app a new program, add it to `feed/catalog.json`.
+
+## Forensic tool: non-negotiable rules
 
 1. **Read-only.** No file deletes/moves/renames/writes outside the tool's own `Reports\` folder. No registry writes. No stopping services/processes, flushing DNS, cancelling BITS jobs, etc.
 2. **Never execute what you are investigating.** Get versions from PE metadata, parse LNK files as bytes, never launch targets.
@@ -12,7 +28,7 @@ Thanks for helping! This project has a few hard rules that every change must res
 6. **Every query is audited.** Use `Invoke-FxStep` / `Write-FxAudit`.
 7. **Explain every score.** A finding must have human-readable reasons; one weak signal must not produce a "High".
 
-## Development
+## Forensic tool: development
 
 - Target **Windows PowerShell 5.1** (the version every Windows 10/11 ships with). Watch out for 5.1 quirks: `@()` around `List[object]`, case-insensitive variable names (`$p` == `$P`), hex literals ≥ `0x80000000` being negative `Int32`.
 - Files are **UTF-8 with BOM** (required for non-ASCII text in PowerShell 5.1).

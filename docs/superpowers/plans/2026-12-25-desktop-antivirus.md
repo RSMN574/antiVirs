@@ -19,12 +19,12 @@
 
 ## Tasks
 
-- [ ] 1. Feed: `feed/build_feed.py`, `feed/catalog.json`, `feed/test_build_feed.py`, `.github/workflows/feed.yml`
-- [ ] 2. Core scanning: `Scanning/` (hash store, rules, signature, PE, heuristics, AMSI, Defender, scanner)
-- [ ] 3. Core quarantine: `Quarantine/QuarantineStore.cs`, allow list, history
-- [ ] 4. Core vulnerabilities: `Vulnerabilities/` (version compare, inventory, matcher), `Updates/FeedUpdater.cs`, `Updates/MalwareBazaarUpdater.cs`
-- [ ] 5. Core monitoring: `Monitoring/` (file watcher, process watcher, autostart watcher)
-- [ ] 6. App: overview, scan, vulnerabilities, quarantine, settings, tray
-- [ ] 7. End-to-end checks, CI, README
+- [x] 1. Feed: `feed/build_feed.py`, `feed/catalog.json`, `feed/test_build_feed.py`, `.github/workflows/feed.yml`
+- [x] 2. Core scanning: `Scanning/` (hash store, rules, signature, PE, heuristics, AMSI, Defender, scanner)
+- [x] 3. Core quarantine: `Quarantine/QuarantineStore.cs`, allow list, history
+- [x] 4. Core vulnerabilities: `Vulnerabilities/` (version compare, inventory, matcher), `Updates/FeedUpdater.cs`, `Updates/MalwareBazaarUpdater.cs`
+- [x] 5. Core monitoring: `Monitoring/` (file watcher, process watcher, autostart watcher)
+- [x] 6. App: overview, scan, vulnerabilities, quarantine, settings, tray
+- [x] 7. End-to-end checks, CI, README
 
 Each task ends with its tests passing.

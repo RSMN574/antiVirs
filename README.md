@@ -1,24 +1,87 @@
 <div align="center">
 
-# 🔍 Infostealer Forensics for Windows
+# 🛡️ antiVirs
 
-**A read-only forensic triage tool that answers one question: _"Was this Windows PC hit by an infostealer?"_**
+**Open-source antivirus companion and infostealer forensics for Windows**
 
-RedLine · Lumma · Vidar · Raccoon · StealC · AMOS/Atomic · fake-CAPTCHA "ClickFix" · malicious npm / Python / Node.js droppers
+Real-time file checks · quarantine you control · your installed software matched against known-exploited vulnerabilities, refreshed every hour
 
 [![CI](https://github.com/RSMN574/antiVirs/actions/workflows/ci.yml/badge.svg)](https://github.com/RSMN574/antiVirs/actions/workflows/ci.yml)
+[![Vulnerability feed](https://github.com/RSMN574/antiVirs/actions/workflows/feed.yml/badge.svg)](https://github.com/RSMN574/antiVirs/actions/workflows/feed.yml)
 [![Release](https://img.shields.io/github/v/release/RSMN574/antiVirs)](https://github.com/RSMN574/antiVirs/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-![PowerShell 5.1](https://img.shields.io/badge/PowerShell-5.1%2B-5391FE?logo=powershell&logoColor=white)
 ![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?logo=windows&logoColor=white)
-![No dependencies](https://img.shields.io/badge/dependencies-none-brightgreen)
-![Read-only](https://img.shields.io/badge/mode-100%25%20read--only-blue)
 
 **English** | [繁體中文](README.zh-TW.md)
 
 </div>
 
 ---
+
+This repository holds two separate tools:
+
+| | What it does | Changes your PC? |
+|---|---|---|
+| **[Desktop app](#desktop-app)** (`app/`) | Scans, watches for new threats, finds vulnerable software | Only when you confirm a quarantine |
+| **[Forensic tool](#forensic-tool)** (PowerShell) | One-off report: "was this PC hit by an infostealer?" | Never. Strictly read-only |
+
+# Desktop app
+
+Download the zip from [Releases](https://github.com/RSMN574/antiVirs/releases/latest), unzip it and start `antiVirs.exe`. There is nothing to install and no administrator rights are needed. The interface is in Traditional Chinese.
+
+> The program is not code-signed, so Windows SmartScreen will warn about it. Compare the download with the published SHA-256, or [build it yourself](#build-the-app).
+
+- **Scan**: quick, full, or a folder of your choice. It uses hash signatures, content rules, digital signatures, behaviour traits, and the antivirus already in Windows (AMSI and Microsoft Defender).
+- **Real-time monitoring**: new files in Downloads, Desktop, Temp and the startup folders, newly started programs, and new autostart entries.
+- **Quarantine**: encrypted, restorable, and only after you confirm. Nothing is ever deleted automatically. Windows components and files signed by Microsoft are refused.
+- **Vulnerabilities**: compares your Windows build and installed programs with public vulnerability data. Known-exploited holes come first, then exploitation probability (EPSS), then severity (CVSS).
+
+## What it cannot do
+
+- **It does not replace Microsoft Defender. Keep Defender on.** Blocking a program *before* it runs needs a kernel driver signed by Microsoft. This app runs in user mode and reacts right after a file appears or a program starts.
+- **Vulnerability data is not virus signatures.** A CVE says which software has a hole. It does not identify malware, and a vulnerable program does not mean you were attacked.
+- Without an abuse.ch key it has only a few built-in signatures and relies on traits, AMSI and Defender.
+- Only software it can recognise is checked for vulnerabilities. The app shows how many programs that is. Office click-to-run and Java are not version-matched.
+- A clean result is not proof that a PC is clean.
+
+## Where the data comes from
+
+A GitHub Actions workflow rebuilds the data every hour and the app checks for a new copy every hour. GitHub may start scheduled jobs late.
+
+| Source | Used for |
+|---|---|
+| [NVD](https://nvd.nist.gov/) | Severity and affected versions |
+| [CVE.org](https://www.cve.org/) | New CVEs that NVD has not analysed yet |
+| [CISA KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) | Vulnerabilities known to be exploited |
+| [FIRST EPSS](https://www.first.org/epss/) | Probability of exploitation |
+| [MalwareBazaar](https://bazaar.abuse.ch/) (optional) | SHA-256 of recent malware. Needs your own free abuse.ch Auth-Key, stored encrypted on your PC |
+
+This product uses data from the NVD API but is not endorsed or certified by the NVD.
+
+## Privacy
+
+Your software list is compared **on your PC** and never uploaded. antiVirs has no telemetry and uploads no files. It only downloads the public data above. Microsoft Defender follows your own Windows settings, which may include cloud checks.
+
+## Build the app
+
+Needs the [.NET 10 SDK](https://dotnet.microsoft.com/download).
+
+```powershell
+dotnet test app\AntiVirs.slnx
+powershell -NoProfile -ExecutionPolicy Bypass -File .\app\publish.ps1
+```
+
+The result is written to `dist\`. The data builder is `feed/build_feed.py` (Python standard library only).
+
+---
+
+# Forensic tool
+
+**A read-only triage tool that answers one question: _"Was this Windows PC hit by an infostealer?"_**
+
+RedLine · Lumma · Vidar · Raccoon · StealC · AMOS/Atomic · fake-CAPTCHA "ClickFix" · malicious npm / Python / Node.js droppers
+
+The app's release zip includes it in the `forensics` folder, and the app can start it from the settings page.
 
 ## Why this exists
 
@@ -138,8 +201,9 @@ Issues and PRs are welcome, especially:
 - 🌐 English (or other) report localization
 - 🧬 New indicators in `config/indicators.json` (stealer families, C2 domains, wallet extension IDs)
 - 🧪 Integration tests and false-positive reports, **with personal data removed**
+- 🧩 More programs in `feed/catalog.json`, so the app can recognise them
 
-Please read [CONTRIBUTING.md](CONTRIBUTING.md). The read-only rule is non-negotiable.
+Please read [CONTRIBUTING.md](CONTRIBUTING.md). The forensic tool's read-only rule is non-negotiable.
 
 ## ⭐ If this helped you
 
