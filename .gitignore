@@ -4,6 +4,12 @@ Reports/
 *.log
 _work/
 
+# Build output
+app/**/bin/
+app/**/obj/
+dist/
+__pycache__/
+
 # Sysinternals binaries are downloaded by the user from Microsoft, not redistributed here
 tools/*.exe
 tools/*.zip
