@@ -120,13 +120,14 @@ public sealed class QuarantineTests : IDisposable
         {
             var result = store.Add(Found(path));
             Assert.Equal(QuarantineStatus.InUse, result.Status);
-            var user = Assert.Single(result.Users!);
+            // Another scanner on the PC may be reading the new file at the same time. Never stop that one.
+            var user = Assert.Single(result.Users!, u => u.ProcessId == process.Id);
             Assert.Equal((process.Id, "running.exe", false), (user.ProcessId, user.Name, user.IsWindows));
             Assert.True(File.Exists(path));
             Assert.Empty(store.Items());
 
-            Assert.True(FileUsers.Stop(result.Users!));
-            Assert.Equal(QuarantineStatus.Done, store.Add(Found(path)).Status);
+            Assert.True(FileUsers.Stop([user]));
+            Assert.True(SpinWait.SpinUntil(() => store.Add(Found(path)).Status == QuarantineStatus.Done, 5000));
             Assert.False(File.Exists(path));
         }
         finally { if (!process.HasExited) process.Kill(); }

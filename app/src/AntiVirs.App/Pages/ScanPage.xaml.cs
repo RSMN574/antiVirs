@@ -128,6 +128,11 @@ public partial class ScanPage : UserControl
             foreach (var detection in chosen)
             {
                 var result = await Task.Run(() => App.Services.Quarantine.Add(detection));
+                if (result.Status == QuarantineStatus.InUse)
+                {
+                    await Task.Delay(700);                                  // perhaps another scanner was only passing by
+                    result = await Task.Run(() => App.Services.Quarantine.Add(detection));
+                }
                 if (result.Status == QuarantineStatus.InUse && OfferToStop(detection, result.Users!))
                 {
                     if (await Task.Run(() => FileUsers.Stop(result.Users!))) result = await Task.Run(() => App.Services.Quarantine.Add(detection));

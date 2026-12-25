@@ -75,6 +75,7 @@ public sealed class FileScanner(HashStore hashes, AllowList allowed, Settings se
         catch (FileNotFoundException) { return FileScanResult.NotRelevant; }
         catch (DirectoryNotFoundException) { return FileScanResult.NotRelevant; }
         catch (UnauthorizedAccessException) { return FileScanResult.Skip("沒有讀取權限"); }
+        catch (OutOfMemoryException) { return FileScanResult.Skip("記憶體不足，未檢查"); }      // one big archive must not end the monitoring
         catch (Exception e) when (e is IOException or NotSupportedException or ArgumentException) { return FileScanResult.Skip("無法讀取：" + e.Message); }
     }
 
@@ -127,7 +128,9 @@ public sealed class FileScanner(HashStore hashes, AllowList allowed, Settings se
         if (subject.Length > subject.Content.Length) return FileScanResult.Skip("壓縮檔太大，只比對了特徵碼");
         try
         {
-            using var stream = new MemoryStream(subject.Content.ToArray(), writable: false);
+            using var stream = System.Runtime.InteropServices.MemoryMarshal.TryGetArray(subject.Content, out var bytesOf)
+                ? new MemoryStream(bytesOf.Array!, bytesOf.Offset, bytesOf.Count, writable: false)
+                : new MemoryStream(subject.Content.ToArray(), writable: false);
             using var archive = new ZipArchive(stream, ZipArchiveMode.Read);
             string? skipped = null;
             foreach (var entry in archive.Entries)
@@ -157,7 +160,7 @@ public sealed class FileScanner(HashStore hashes, AllowList allowed, Settings se
     {
         if (entry.Length > limit) return null;
         using var source = entry.Open();
-        using var copy = new MemoryStream();
+        using var copy = new MemoryStream((int)entry.Length);
         var buffer = new byte[81920];
         int read;
         while ((read = source.Read(buffer)) > 0)
@@ -165,7 +168,7 @@ public sealed class FileScanner(HashStore hashes, AllowList allowed, Settings se
             if (copy.Length + read > limit) return null;
             copy.Write(buffer, 0, read);
         }
-        return copy.ToArray();
+        return copy.Length == copy.Capacity ? copy.GetBuffer() : copy.ToArray();
     }
 
     private static FileScanResult Hit(Subject s, Verdict verdict, string name, string source, int score, IReadOnlyList<string> reasons, string signer) =>

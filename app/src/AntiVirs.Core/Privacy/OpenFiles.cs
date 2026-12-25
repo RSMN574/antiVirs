@@ -70,8 +70,7 @@ public static unsafe partial class OpenFiles
     /// <summary>Windows numbers its object types anew in each version. Look ours up on a file we know.</summary>
     private static uint FindFileType()
     {
-        using var file = File.OpenHandle(typeof(object).Assembly.Location is { Length: > 0 } known ? known : Environment.ProcessPath!,
-            FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var file = File.OpenHandle(Path.Combine(Environment.SystemDirectory, "kernel32.dll"), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         var wanted = file.DangerousGetHandle();
         return Handles(GetCurrentProcess()).FirstOrDefault(h => h.Handle == wanted).Type;
     }
