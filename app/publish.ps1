@@ -9,6 +9,9 @@ $repo = Split-Path -Parent $PSScriptRoot
 $version = ([xml](Get-Content (Join-Path $PSScriptRoot 'Directory.Build.props') -Raw -Encoding UTF8)).Project.PropertyGroup.Version
 $name = "antiVirs-$version-win-x64"
 $folder = Join-Path $Out $name
+if (Get-Process antiVirs -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$((New-Item -ItemType Directory -Force $Out).FullName)\$name\*" }) {
+    throw 'antiVirs is running from the output folder. Close it from the tray icon first, or use -Out with another folder.'
+}
 if (Test-Path $folder) { Remove-Item $folder -Recurse }
 
 dotnet publish (Join-Path $PSScriptRoot 'src\AntiVirs.App') -c Release -r win-x64 --self-contained -o $folder --nologo -v q `

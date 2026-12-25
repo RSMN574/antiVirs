@@ -14,7 +14,8 @@ public sealed record SensorAlert(SensorUse Use, ProgramTrust Trust, bool FirstTi
 /// </summary>
 public sealed class PrivacyMonitor(Settings settings, AppData data) : IDisposable
 {
-    private static readonly TimeSpan Rare = TimeSpan.FromSeconds(8);
+    /// <summary>A program that is slow to look at waits this many times as long until the next look.</summary>
+    private const int CostFactor = 50;
     private readonly ConcurrentDictionary<string, (DateTime Modified, ProgramTrust Trust)> trust = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<int, string?> processes = new();
     private readonly HashSet<int> stuck = [];
@@ -117,7 +118,7 @@ public sealed class PrivacyMonitor(Settings settings, AppData data) : IDisposabl
     {
         var analysis = new UploadAnalysis(TrustOf);
         var counter = new UploadCounter();
-        var rare = new Dictionary<int, DateTime>();
+        var schedule = new Dictionary<int, Look>();
         var nextCount = DateTime.MinValue;
         try
         {
@@ -129,7 +130,7 @@ public sealed class PrivacyMonitor(Settings settings, AppData data) : IDisposabl
                         (id, bytes) => { if (Program(id) is { } p) analysis.Sent(p, bytes, DateTimeOffset.Now); }, data.Log);
                     if (trace is null)
                     {
-                        await Sample(analysis, rare, cancel);
+                        await Sample(analysis, schedule, cancel);
                         if (DateTime.UtcNow >= nextCount)
                         {
                             nextCount = DateTime.UtcNow.AddSeconds(10);
@@ -171,42 +172,50 @@ public sealed class PrivacyMonitor(Settings settings, AppData data) : IDisposabl
         foreach (var process in Process.GetProcesses()) using (process) yield return process.Id;
     }
 
+    private sealed class Look(string program, TimeSpan interval)
+    {
+        public string Program => program;
+        public TimeSpan Interval => interval;
+        public DateTime Next;
+    }
+
     /// <summary>
     /// Look at the files that programs hold open: every second for unsigned programs and script hosts, less often for
-    /// the rest.
+    /// the rest and for the few that are slow to look at.
     /// </summary>
-    private async Task Sample(UploadAnalysis analysis, Dictionary<int, DateTime> rare, CancellationToken cancel)
+    private async Task Sample(UploadAnalysis analysis, Dictionary<int, Look> schedule, CancellationToken cancel)
     {
         var now = DateTime.UtcNow;
-        var due = new List<(int Id, string Program)>();
         var ids = Ids().ToHashSet();
         foreach (var id in processes.Keys.Where(i => !ids.Contains(i))) processes.TryRemove(id, out _);
-        foreach (var id in rare.Keys.Where(i => !ids.Contains(i)).ToList()) rare.Remove(id);
+        foreach (var id in schedule.Keys.Where(i => !ids.Contains(i)).ToList()) schedule.Remove(id);
         foreach (var id in ids)
         {
-            if (stuck.Contains(id) || Program(id) is not { } program) continue;
-            if (!DocumentRules.IsScriptHost(program) && TrustOf(program).Trusted)
-            {
-                if (rare.TryGetValue(id, out var next) && next > now) continue;
-                rare[id] = now + Rare + TimeSpan.FromMilliseconds(id % 4000);       // spread the work
-            }
-            due.Add((id, program));
+            if (schedule.ContainsKey(id) || stuck.Contains(id) || Program(id) is not { } program) continue;
+            var often = DocumentRules.IsScriptHost(program) || !TrustOf(program).Trusted;
+            schedule[id] = new(program, often ? TimeSpan.Zero : TimeSpan.FromMilliseconds(8000 + id % 4000));      // spread the work
         }
 
+        var due = schedule.Where(l => l.Value.Next <= now).Select(l => (l.Key, l.Value)).ToList();
         var current = 0;
         var work = Task.Factory.StartNew(() =>
         {
-            foreach (var (id, program) in due)
+            foreach (var (id, look) in due)
             {
                 Volatile.Write(ref current, id);
-                foreach (var file in OpenFiles.Of(id)) analysis.Read(program, file, DateTimeOffset.Now);
+                var started = Stopwatch.GetTimestamp();
+                foreach (var file in OpenFiles.Of(id)) analysis.Read(look.Program, file, DateTimeOffset.Now);
+                var cost = Stopwatch.GetElapsedTime(started);
+                look.Next = DateTime.UtcNow + (cost.TotalMilliseconds > 10 ? look.Interval + cost * CostFactor : look.Interval);
             }
         }, cancel, TaskCreationOptions.LongRunning, TaskScheduler.Default);
         if (await Task.WhenAny(work, Task.Delay(10000, cancel)) != work)
         {
             cancel.ThrowIfCancellationRequested();
-            stuck.Add(Volatile.Read(ref current));                          // a driver that does not answer; leave it alone
-            data.Log($"open files: process {current} does not answer");
+            var id = Volatile.Read(ref current);                            // a driver that does not answer; leave it alone
+            stuck.Add(id);
+            schedule.Remove(id);
+            data.Log($"open files: process {id} does not answer");
         }
     }
 

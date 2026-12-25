@@ -33,6 +33,7 @@ Download the zip from [Releases](https://github.com/RSMN574/antiVirs/releases/la
 
 - **Scan**: quick, full, or a folder of your choice. It uses hash signatures, content rules, digital signatures, behaviour traits, and the antivirus already in Windows (AMSI and Microsoft Defender).
 - **Real-time monitoring**: new files in Downloads, Desktop, Temp and the startup folders, newly started programs, and new autostart entries.
+- **Privacy**: which programs use the camera, microphone, location or screen capture, with an alert on first use. It also lists programs that read your documents and sent data in the same period, and warns when a program reads another browser's password or cookie files.
 - **Quarantine**: encrypted, restorable, and only after you confirm. Nothing is ever deleted automatically. Windows components and files signed by Microsoft are refused.
 - **Vulnerabilities**: compares your Windows build and installed programs with public vulnerability data. Known-exploited holes come first, then exploitation probability (EPSS), then severity (CVSS).
 
@@ -40,6 +41,9 @@ Download the zip from [Releases](https://github.com/RSMN574/antiVirs/releases/la
 
 - **It does not replace Microsoft Defender. Keep Defender on.** Blocking a program *before* it runs needs a kernel driver signed by Microsoft. This app runs in user mode and reacts right after a file appears or a program starts.
 - **Vulnerability data is not virus signatures.** A CVE says which software has a hole. It does not identify malware, and a vulnerable program does not mean you were attacked.
+- **It cannot see what a program sent.** "Read documents and uploaded" means both happened within ten minutes. Cloud drives and backup tools do this all the time.
+- By default open files are checked about once a second, so a file that is read and closed at once can be missed. Upload totals from Windows arrive about once a minute. *Precise mode* sees every read and upload, but Windows only allows it to administrators, so you start it yourself.
+- Camera and microphone use comes from the records Windows keeps. Malware with administrator rights could avoid or change them.
 - Without an abuse.ch key it has only a few built-in signatures and relies on traits, AMSI and Defender.
 - Only software it can recognise is checked for vulnerabilities. The app shows how many programs that is. Office click-to-run and Java are not version-matched.
 - A clean result is not proof that a PC is clean.
@@ -60,7 +64,7 @@ This product uses data from the NVD API but is not endorsed or certified by the 
 
 ## Privacy
 
-Your software list is compared **on your PC** and never uploaded. antiVirs has no telemetry and uploads no files. It only downloads the public data above. Microsoft Defender follows your own Windows settings, which may include cloud checks.
+Your software list is compared **on your PC** and never uploaded. Privacy monitoring looks at file names and sizes, never at the content, and the names are not saved. antiVirs has no telemetry and uploads no files. It only downloads the public data above. Microsoft Defender follows your own Windows settings, which may include cloud checks.
 
 ## Build the app
 

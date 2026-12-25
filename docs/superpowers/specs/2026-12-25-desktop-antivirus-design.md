@@ -38,6 +38,16 @@ continuously supplied with public vulnerability data. The existing PowerShell fo
 | Extend the PowerShell tool | No build step; too slow for resident monitoring, poor UI, breaks its read-only promise | Rejected |
 | Kernel minifilter + ELAM | Blocks before execution; needs an EV certificate, Microsoft signing and MVI membership | Rejected |
 
+## Privacy monitoring (added on request, 2026-12-25)
+
+- Camera, microphone, location, screen capture, contacts: read from the Windows consent store every 2 seconds.
+- Documents and uploads, normal mode: names of files that programs hold open (handles copied without read access), joined
+  with the Windows per-program data usage counters. Each program is sampled at most as often as it is cheap to do so.
+- Precise mode: a real-time event trace (Kernel-File, Kernel-Network). Needs administrator rights; the user starts it.
+- A finding needs documents read and data sent within 10 minutes. Warning: unsigned program or script host with 5 or more
+  documents, or any such program reading another browser's password or cookie files. Everything else is listed quietly.
+- It only reports. It never stops a program or changes a Windows permission.
+
 ## Data sources
 
 | Source | Used for |

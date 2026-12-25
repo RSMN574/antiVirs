@@ -5,7 +5,9 @@ namespace AntiVirs.App;
 
 public partial class App : Application
 {
-    private const string Id = "antiVirs-7b1f0c52";
+    /// <summary>One running copy for each data folder.</summary>
+    private static readonly string Id = "antiVirs-7b1f0c52" + (Environment.GetEnvironmentVariable("ANTIVIRS_DATA") is { Length: > 0 } folder
+        ? "-" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(folder.ToLowerInvariant())), 0, 6) : "");
     private Mutex? single;
     private EventWaitHandle? showRequest;
     private Forms.NotifyIcon? tray;

@@ -11,7 +11,7 @@ public sealed record UseRow(SensorUse Use, ProgramTrust Trust)
     public bool Unsigned => !Trust.Trusted;
     public string Icon => Use.Sensor switch
     {
-        Sensor.Camera => "\uE722", Sensor.Microphone => "\uE720", Sensor.Location => "\uE81D", Sensor.Screen => "\uE7F4", _ => "\uE77B",
+        Sensor.Camera => "\uE722", Sensor.Microphone => "\uE720", Sensor.Location => "\uE707", Sensor.Screen => "\uE7F4", _ => "\uE77B",
     };
     public string Detail => $"{SensorName(Use.Sensor)} · {(Use.Packaged ? "Microsoft Store 或系統應用程式" : Use.App)}";
     public string NowText => $"{SensorName(Use.Sensor)}：{Name}，{Use.Started.ToLocalTime():HH:mm} 開始{(Unsigned ? "（沒有簽章）" : "")}";
@@ -48,11 +48,12 @@ public partial class PrivacyPage : UserControl
         UpdateState();
         if (refreshing) return;
         refreshing = true;
+        if (Uses.ItemsSource is null) NowTitle.Text = "正在讀取使用紀錄…";
         try
         {
             var chosen = (Uses.SelectedItem as UseRow)?.Use.Key;
             // Signatures are read from disk the first time.
-            var rows = await Task.Run(() => Services.Privacy.Sensors.Select(u => new UseRow(u, Services.Privacy.TrustOf(u))).ToList());
+            var rows = await Task.Run(() => Services.Privacy.Sensors.AsParallel().AsOrdered().Select(u => new UseRow(u, Services.Privacy.TrustOf(u))).ToList());
             Uses.ItemsSource = rows;
             Uses.SelectedItem = rows.FirstOrDefault(r => r.Use.Key == chosen);
             var now = rows.Where(r => r.Use.InUse).ToList();
