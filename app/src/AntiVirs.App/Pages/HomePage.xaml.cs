@@ -54,6 +54,13 @@ public partial class HomePage : UserControl
             new("即時監控", s.Protection.Running
                 ? $"監看 {s.Protection.Folders.Count} 個位置，已檢查 {s.Protection.Scanned:N0} 個新檔案。檔案出現後才會檢查，不會在執行前攔截。"
                 : "已關閉", Colour(s.Protection.Running ? "Good" : "Warning")),
+            new("隱私監控", (s.Settings.WatchSensors, s.Settings.WatchUploads) switch
+            {
+                (false, false) => "已關閉",
+                (true, false) => "監看相機、麥克風、位置與螢幕擷取。",
+                (false, true) => "監看讀取文件並上傳的程式。",
+                _ => "監看相機、麥克風、位置、螢幕擷取，以及讀取文件並上傳的程式。",
+            }, Colour(s.Settings.WatchSensors || s.Settings.WatchUploads ? "Good" : "Quiet")),
             new("Microsoft Defender", s.Defender switch
             {
                 null => "正在讀取…",

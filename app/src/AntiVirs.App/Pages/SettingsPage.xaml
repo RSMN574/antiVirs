@@ -11,6 +11,11 @@
             <CheckBox x:Name="Autostart" Content="有程式加入開機自動執行時記錄，沒有簽章時通知" Click="Save" />
             <CheckBox x:Name="LaunchAtLogin" Content="登入 Windows 時自動啟動 antiVirs" Click="ToggleLogin" />
 
+            <TextBlock Text="隱私監控" Style="{StaticResource SectionTitle}" />
+            <CheckBox x:Name="Sensors" Content="有程式第一次使用相機、麥克風、位置或擷取螢幕時通知" Click="Save" />
+            <CheckBox x:Name="UploadWatch" Content="監看讀取文件並上傳的程式" Click="Save" />
+            <Button x:Name="ResetUploaders" Content="恢復所有上傳提醒" Click="ResetTrustedUploaders" Margin="0,8,0,0" />
+
             <TextBlock Text="掃描" Style="{StaticResource SectionTitle}" />
             <CheckBox x:Name="UseDefender" Content="快速與自訂掃描後，再用 Microsoft Defender 掃描一次" Click="Save" />
             <TextBlock Text="不掃描的資料夾" Margin="0,12,0,4" />

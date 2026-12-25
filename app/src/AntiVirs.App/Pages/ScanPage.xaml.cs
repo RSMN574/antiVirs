@@ -26,6 +26,7 @@ public partial class ScanPage : UserControl
 
     private List<Detection> Chosen => [.. Results.SelectedItems.Cast<Detection>()];
 
+    public void StartFile(string file) => Start(ScanMode.Custom, [file]);
     public void StartQuick() => Start(ScanMode.Quick);
     private void Quick(object sender, RoutedEventArgs e) => Start(ScanMode.Quick);
 

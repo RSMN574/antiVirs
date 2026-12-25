@@ -43,6 +43,7 @@ public partial class MainWindow : Window
             new("home", "總覽", "\uE80F", () => new HomePage(this)),
             new("scan", "掃描", "\uE721", () => new ScanPage()),
             new("vuln", "漏洞", "\uE7BA", () => new VulnerabilityPage()),
+            new("privacy", "隱私", "\uE890", () => new PrivacyPage()),
             new("quarantine", "隔離區", "\uE72E", () => new QuarantinePage()),
             new("settings", "設定", "\uE713", () => new SettingsPage()),
         ];
@@ -55,10 +56,21 @@ public partial class MainWindow : Window
     private void UpdateBadges()
     {
         items[1].Badge = App.Services.Detections.Count;
+        items[3].Badge = App.Services.Uploads.Count(u => u.Level == Core.Privacy.PrivacyLevel.Warning);
         items[2].Badge = App.Services.Report?.Affected.Count(a => a.ExploitedCount > 0) ?? 0;
     }
 
-    public void Open(string key) => Nav.SelectedItem = items.First(i => i.Key == key);
+    public void Open(string key)
+    {
+        Nav.SelectedItem = items.First(i => i.Key == (key == "uploads" ? "privacy" : key));
+        if (key == "uploads") ((PrivacyPage)items[3].Page).OpenUploads();
+    }
+
+    public void Scan(string file)
+    {
+        Open("scan");
+        ((ScanPage)items[1].Page).StartFile(file);
+    }
 
     public void StartQuickScan()
     {

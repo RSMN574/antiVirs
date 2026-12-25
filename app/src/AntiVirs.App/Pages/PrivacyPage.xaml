@@ -1,0 +1,103 @@
+<UserControl x:Class="AntiVirs.App.Pages.PrivacyPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Margin="28,24,28,20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition />
+        </Grid.RowDefinitions>
+        <TextBlock Text="隱私" Style="{StaticResource PageTitle}" />
+        <Border Grid.Row="1" Style="{StaticResource Panel}" Margin="0,12,0,14">
+            <StackPanel>
+                <TextBlock x:Name="NowTitle" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                <ItemsControl x:Name="Now" Focusable="False" AutomationProperties.Name="正在使用的程式">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding NowText}" TextWrapping="Wrap" Margin="0,6,0,0" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
+        <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,0,0,10">
+            <RadioButton x:Name="ShowSensors" Content="相機、麥克風與位置" IsChecked="True" Checked="Switch" Margin="0,0,20,0" />
+            <RadioButton x:Name="ShowUploads" Content="讀取文件並上傳" Checked="Switch" />
+        </StackPanel>
+
+        <Grid x:Name="SensorPane" Grid.Row="3">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <TextBlock Style="{StaticResource Muted}" Margin="0,0,0,10"
+                       Text="每個程式最近一次使用的時間，由 Windows 記錄。沒有簽章的程式不一定有問題，但值得確認。" />
+            <ListView x:Name="Uses" Grid.Row="1" SelectionMode="Single" SelectionChanged="Selected" HorizontalContentAlignment="Stretch"
+                      ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="最近使用紀錄">
+                <ListView.ItemTemplate>
+                    <DataTemplate>
+                        <DockPanel Margin="0,7">
+                            <TextBlock Text="{Binding Icon}" FontFamily="{StaticResource IconFont}" FontSize="17" Width="34" VerticalAlignment="Center" />
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding When}" Style="{StaticResource Muted}" TextWrapping="NoWrap" VerticalAlignment="Center" Margin="16,0,0,0" />
+                            <StackPanel>
+                                <WrapPanel>
+                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="0,0,8,0" />
+                                    <Border Style="{StaticResource Tag}" Background="{StaticResource Warning}" Visibility="{Binding Unsigned, Converter={StaticResource Visible}}">
+                                        <TextBlock Text="沒有簽章" Foreground="White" FontSize="12" />
+                                    </Border>
+                                </WrapPanel>
+                                <TextBlock Text="{Binding Detail}" Style="{StaticResource Muted}" FontSize="12.5" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </DockPanel>
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
+            <WrapPanel Grid.Row="2" Margin="0,14,0,0">
+                <Button x:Name="PermissionButton" Content="變更 Windows 權限" Click="OpenPermission" Margin="0,0,8,0" />
+                <Button x:Name="ScanUseButton" Content="掃描這個程式" Click="ScanUse" Margin="0,0,8,0" />
+                <Button x:Name="ShowUseButton" Content="開啟檔案位置" Click="ShowUse" />
+            </WrapPanel>
+        </Grid>
+
+        <Grid x:Name="UploadPane" Grid.Row="3" Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <StackPanel Margin="0,0,0,10">
+                <TextBlock Style="{StaticResource Muted}"
+                           Text="這裡列出 10 分鐘內讀過文件、也有上傳資料的程式。程式看不到上傳的內容，所以不代表傳出去的就是這些文件。" />
+                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                    <Button x:Name="PreciseButton" Content="改用精確模式" Click="GoPrecise" Margin="0,0,12,0" />
+                    <TextBlock x:Name="Mode" Style="{StaticResource Muted}" VerticalAlignment="Center" MaxWidth="560" />
+                </StackPanel>
+            </StackPanel>
+            <TextBlock x:Name="NoUploads" Grid.Row="1" Style="{StaticResource Muted}" Margin="0,8" Text="開啟程式之後，還沒有發現這種情況。" />
+            <ListView x:Name="Uploads" Grid.Row="1" SelectionMode="Single" SelectionChanged="Selected" HorizontalContentAlignment="Stretch"
+                      ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="讀取文件並上傳的程式">
+                <ListView.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Margin="0,8">
+                            <WrapPanel>
+                                <Border Style="{StaticResource Tag}" Margin="0,0,8,0" Background="{Binding Level, Converter={StaticResource SeverityBrush}}">
+                                    <TextBlock Text="{Binding Level, Converter={StaticResource Text}}" Foreground="White" FontSize="12" />
+                                </Border>
+                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                            </WrapPanel>
+                            <TextBlock Text="{Binding Program}" TextWrapping="Wrap" Margin="0,3" />
+                            <TextBlock Text="{Binding Converter={StaticResource Text}, ConverterParameter=files}" Style="{StaticResource Muted}" FontSize="12.5" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
+            <WrapPanel Grid.Row="2" Margin="0,14,0,0">
+                <Button x:Name="ScanUploadButton" Content="掃描這個程式" Click="ScanUpload" Margin="0,0,8,0" />
+                <Button x:Name="ShowUploadButton" Content="開啟檔案位置" Click="ShowUpload" Margin="0,0,8,0" />
+                <Button x:Name="TrustButton" Content="不再提醒這個程式" Click="Trust" />
+            </WrapPanel>
+        </Grid>
+    </Grid>
+</UserControl>

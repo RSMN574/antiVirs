@@ -4,6 +4,7 @@ using System.Net.Http;
 using System.Windows;
 using System.Windows.Threading;
 using AntiVirs.Core.Monitoring;
+using AntiVirs.Core.Privacy;
 using AntiVirs.Core.Quarantine;
 using AntiVirs.Core.Scanning;
 using AntiVirs.Core.Storage;
@@ -34,6 +35,7 @@ public sealed class AppServices : INotifyPropertyChanged, IDisposable
         Scanner = new FileScanner(Hashes, Allowed, Settings, Data, new Amsi());
         Protection = new ProtectionService(Scanner, Settings, Data);
         Quarantine = new QuarantineStore(Data, Allowed);
+        Privacy = new PrivacyMonitor(Settings, Data);
         pendingFile = System.IO.Path.Combine(Data.Root, "pending.json");
         lastScanFile = System.IO.Path.Combine(Data.Root, "last-scan.json");
         seenFile = System.IO.Path.Combine(Data.Root, "seen-exploited.json");
@@ -42,6 +44,8 @@ public sealed class AppServices : INotifyPropertyChanged, IDisposable
             if (System.IO.File.Exists(d.Path)) Detections.Add(d);
         Detections.CollectionChanged += (_, _) => { SavePending(); Changed(nameof(Detections)); };
         Protection.ThreatFound += d => ui.BeginInvoke(() => OnThreat(d));
+        Privacy.SensorStarted += a => ui.BeginInvoke(() => OnSensor(a));
+        Privacy.UploadFound += f => ui.BeginInvoke(() => OnUpload(f));
         Protection.AutostartAdded += (entry, signature) => ui.BeginInvoke(() => OnAutostart(entry, signature));
     }
 
@@ -55,14 +59,19 @@ public sealed class AppServices : INotifyPropertyChanged, IDisposable
     public FileScanner Scanner { get; }
     public ProtectionService Protection { get; }
     public QuarantineStore Quarantine { get; }
+    public PrivacyMonitor Privacy { get; }
 
     /// <summary>Findings that still need a decision.</summary>
     public ObservableCollection<Detection> Detections { get; } = [];
+    /// <summary>Programs that read documents and sent data, since the app started. Holds file names, so it is never saved.</summary>
+    public ObservableCollection<UploadFinding> Uploads { get; } = [];
     public VulnerabilityReport? Report { get; private set; }
     public LastScan? LastScan { get; private set; }
     public DefenderStatus? Defender { get; private set; }
     public bool Updating { get; private set; }
     public string UpdateMessage { get; private set; } = "";
+    /// <summary>The last answer about the abuse.ch key.</summary>
+    public string KeyMessage { get; private set; } = "";
 
     public event PropertyChangedEventHandler? PropertyChanged;
     public event Action<string, string, string>? Notify;      // title, text, page to open
@@ -73,6 +82,7 @@ public sealed class AppServices : INotifyPropertyChanged, IDisposable
     {
         ReloadRules();
         if (Settings.RealtimeProtection) Protection.Start();
+        Privacy.Start();
         _ = Loop();
     }
 
@@ -101,6 +111,7 @@ public sealed class AppServices : INotifyPropertyChanged, IDisposable
         {
             var feed = await Task.Run(() => Updater.UpdateAsync(closing.Token));
             var hashes = Settings.HasAbuseChKey ? await Task.Run(() => Bazaar.UpdateAsync(closing.Token)) : null;
+            KeyMessage = hashes?.Message ?? "";
             UpdateMessage = feed.Message + (hashes is null ? "" : " " + hashes.Message);
             if (feed.Changed || hashes?.Changed == true)
             {
@@ -180,6 +191,40 @@ public sealed class AppServices : INotifyPropertyChanged, IDisposable
         if (!signature.IsValid) Notify?.Invoke("新增了開機自動執行的程式", $"{entry.Name}\n{signer}", "home");
     }
 
+    private readonly HashSet<string> warnedSensors = [];
+
+    /// <summary>Tell the user about a program's first use, and once per session about unsigned ones.</summary>
+    private void OnSensor(SensorAlert alert)
+    {
+        var (use, trust) = (alert.Use, alert.Trust);
+        if (!alert.FirstTime && (trust.Trusted || warnedSensors.Contains(use.Key))) return;
+        warnedSensors.Add(use.Key);
+        var what = Pages.UseRow.SensorName(use.Sensor);
+        var signer = trust.Trusted ? "" : "（沒有有效的數位簽章）";
+        History.Add("privacy", $"{trust.Name} {(alert.FirstTime ? "第一次" : "")}使用{what}", (use.Packaged ? use.App : use.App + signer));
+        Notify?.Invoke($"{trust.Name} 正在使用{what}", (alert.FirstTime ? "這是第一次發現它使用。" : "") + signer + "\n如果不是你開啟的，請按這裡查看。", "privacy");
+    }
+
+    private void OnUpload(UploadFinding finding)
+    {
+        for (var i = Uploads.Count - 1; i >= 0; i--)
+            if (Uploads[i].Program.Equals(finding.Program, StringComparison.OrdinalIgnoreCase)) Uploads.RemoveAt(i);
+        Uploads.Insert(finding.Level == PrivacyLevel.Warning ? 0 : Uploads.Count(u => u.Level == PrivacyLevel.Warning), finding);
+        while (Uploads.Count > 200) Uploads.RemoveAt(Uploads.Count - 1);
+        Changed(nameof(Uploads));
+        if (finding.Level != PrivacyLevel.Warning) return;
+        History.Add("privacy", finding.Title, finding.Program);
+        Notify?.Invoke("有程式讀取你的檔案", finding.Title, "uploads");
+    }
+
+    public void TrustUploader(string program)
+    {
+        Settings.TrustedUploaders = [.. Settings.TrustedUploaders, program];      // the monitor reads the old list meanwhile
+        for (var i = Uploads.Count - 1; i >= 0; i--)
+            if (Uploads[i].Program.Equals(program, StringComparison.OrdinalIgnoreCase)) Uploads.RemoveAt(i);
+        SaveSettings();
+    }
+
     public void FinishScan(ScanSummary summary)
     {
         if (!summary.Cancelled)
@@ -210,6 +255,7 @@ public sealed class AppServices : INotifyPropertyChanged, IDisposable
     {
         closing.Cancel();
         Protection.Dispose();
+        Privacy.Dispose();
         Scanner.Dispose();
         http.Dispose();
     }

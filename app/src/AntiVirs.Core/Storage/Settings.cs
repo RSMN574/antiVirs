@@ -11,11 +11,16 @@ public sealed class Settings
     public bool RealtimeProtection { get; set; } = true;
     public bool WatchProcesses { get; set; } = true;
     public bool WatchAutostart { get; set; } = true;
+    public bool WatchSensors { get; set; } = true;
+    public bool WatchUploads { get; set; } = true;
     public bool UseDefender { get; set; } = true;
     public bool AutoUpdate { get; set; } = true;
     public bool NotifyNewVulnerabilities { get; set; } = true;
     public string FeedUrl { get; set; } = DefaultFeedUrl;
     public List<string> ExcludedPaths { get; set; } = [];
+
+    /// <summary>Programs the user does not want upload reports about.</summary>
+    public List<string> TrustedUploaders { get; set; } = [];
 
     /// <summary>abuse.ch Auth-Key, encrypted with DPAPI for this Windows user.</summary>
     public string? ProtectedAbuseChKey { get; set; }

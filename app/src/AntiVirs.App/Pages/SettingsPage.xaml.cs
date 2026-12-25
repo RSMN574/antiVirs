@@ -29,6 +29,9 @@ public partial class SettingsPage : UserControl
         Processes.IsChecked = Settings.WatchProcesses;
         Autostart.IsChecked = Settings.WatchAutostart;
         Processes.IsEnabled = Autostart.IsEnabled = Settings.RealtimeProtection;
+        Sensors.IsChecked = Settings.WatchSensors;
+        UploadWatch.IsChecked = Settings.WatchUploads;
+        ResetUploaders.Visibility = Settings.TrustedUploaders.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         UseDefender.IsChecked = Settings.UseDefender;
         AutoUpdate.IsChecked = Settings.AutoUpdate;
         NotifyVulns.IsChecked = Settings.NotifyNewVulnerabilities;
@@ -47,9 +50,17 @@ public partial class SettingsPage : UserControl
         Settings.RealtimeProtection = Realtime.IsChecked == true;
         Settings.WatchProcesses = Processes.IsChecked == true;
         Settings.WatchAutostart = Autostart.IsChecked == true;
+        Settings.WatchSensors = Sensors.IsChecked == true;
+        Settings.WatchUploads = UploadWatch.IsChecked == true;
         Settings.UseDefender = UseDefender.IsChecked == true;
         Settings.AutoUpdate = AutoUpdate.IsChecked == true;
         Settings.NotifyNewVulnerabilities = NotifyVulns.IsChecked == true;
+        App.Services.SaveSettings();
+    }
+
+    private void ResetTrustedUploaders(object sender, RoutedEventArgs e)
+    {
+        Settings.TrustedUploaders = [];
         App.Services.SaveSettings();
     }
 
@@ -93,7 +104,7 @@ public partial class SettingsPage : UserControl
         try
         {
             await App.Services.UpdateAsync();
-            KeyStatus.Text = App.Services.UpdateMessage;
+            KeyStatus.Text = App.Services.KeyMessage is { Length: > 0 } message ? message : "已儲存金鑰，下次更新時會使用。";
         }
         finally { SaveKeyButton.IsEnabled = true; }
     }

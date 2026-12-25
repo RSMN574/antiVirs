@@ -89,8 +89,14 @@ public sealed class FeedUpdater(AppData data, Settings settings, HttpClient http
 
     internal static async Task<byte[]> DownloadLimited(HttpClient http, Uri uri, long limit, CancellationToken cancel)
     {
-        using var response = await http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, cancel);
-        response.EnsureSuccessStatusCode();
+        using var request = new HttpRequestMessage(HttpMethod.Get, uri);
+        var (status, body) = await SendLimited(http, request, limit, cancel);
+        return (int)status is >= 200 and < 300 ? body : throw new HttpRequestException($"HTTP {(int)status}", null, status);
+    }
+
+    internal static async Task<(System.Net.HttpStatusCode Status, byte[] Body)> SendLimited(HttpClient http, HttpRequestMessage request, long limit, CancellationToken cancel)
+    {
+        using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancel);
         await using var stream = await response.Content.ReadAsStreamAsync(cancel);
         using var copy = new MemoryStream();
         var buffer = new byte[81920];
@@ -100,7 +106,7 @@ public sealed class FeedUpdater(AppData data, Settings settings, HttpClient http
             if (copy.Length + read > limit) throw new InvalidDataException("檔案比預期大");
             copy.Write(buffer, 0, read);
         }
-        return copy.ToArray();
+        return (response.StatusCode, copy.ToArray());
     }
 
     // Loading falls back to what ships inside the app when a file on disk is missing or damaged.

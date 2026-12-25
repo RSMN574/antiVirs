@@ -17,8 +17,17 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        showRequest = new EventWaitHandle(false, EventResetMode.AutoReset, $@"Local\{Id}-show");
+        try { showRequest = new EventWaitHandle(false, EventResetMode.AutoReset, $@"Local\{Id}-show"); }
+        catch (UnauthorizedAccessException)
+        {
+            MessageBox.Show("antiVirs 已經以系統管理員身分執行，請從系統匣圖示開啟。", "antiVirs", MessageBoxButton.OK, MessageBoxImage.Information);
+            Shutdown();
+            return;
+        }
         single = new Mutex(true, $@"Local\{Id}", out var first);
+        // Restarted with more rights: the first one is on its way out.
+        if (!first && e.Args.Contains("--restarted"))
+            try { first = single.WaitOne(10000); } catch (AbandonedMutexException) { first = true; }
         if (!first)
         {
             showRequest.Set();
@@ -41,7 +50,8 @@ public partial class App : Application
             tray!.ShowBalloonTip(8000, title, text, Forms.ToolTipIcon.Warning);
         };
         Services.Start();
-        if (!e.Args.Contains("--tray")) ShowWindow();
+        if (e.Args.Contains("--restarted")) ShowWindow("uploads");
+        else if (!e.Args.Contains("--tray")) ShowWindow();
     }
 
     private void CreateTray()
@@ -56,6 +66,21 @@ public partial class App : Application
         tray = new Forms.NotifyIcon { Icon = new System.Drawing.Icon(icon, Forms.SystemInformation.SmallIconSize), Text = "antiVirs", Visible = true, ContextMenuStrip = menu };
         tray.MouseClick += (_, args) => { if (args.Button == Forms.MouseButtons.Left) ShowWindow(); };
         tray.BalloonTipClicked += (_, _) => ShowWindow(notifyPage);
+    }
+
+    /// <summary>Only after the user asked for it. Windows then shows its own prompt.</summary>
+    public void RestartAsAdministrator()
+    {
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!, "--restarted") { UseShellExecute = true, Verb = "runas" })?.Dispose();
+        }
+        catch (System.ComponentModel.Win32Exception e)
+        {
+            if (e.NativeErrorCode != 1223) Dialogs.Tell("無法以系統管理員身分開啟：" + e.Message);     // 1223: the user said no
+            return;
+        }
+        Shutdown();
     }
 
     private void ShowWindow(string? page = null)
@@ -73,6 +98,7 @@ public partial class App : Application
     {
         if (tray is not null) { tray.Visible = false; tray.Dispose(); }
         Services?.Dispose();
+        single?.Dispose();
         base.OnExit(e);
     }
 }
