@@ -1,11 +1,21 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
-
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0-windows</TargetFramework>
-    <Nullable>enable</Nullable>
-    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>antiVirs</AssemblyName>
+    <RootNamespace>AntiVirs.App</RootNamespace>
     <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <NoWarn>$(NoWarn);WPF0001</NoWarn>  <!-- ThemeMode is marked experimental -->
   </PropertyGroup>
-
+  <ItemGroup>
+    <!-- A solid window background. The see-through one can stay dark behind light-theme text. -->
+    <RuntimeHostConfigurationOption Include="Switch.System.Windows.Appearance.DisableFluentThemeWindowBackdrop" Value="true" />
+    <ProjectReference Include="..\AntiVirs.Core\AntiVirs.Core.csproj" />
+    <Resource Include="Assets\app.ico" />
+    <!-- WinForms is only here for the tray icon. Its names clash with WPF's. -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
 </Project>

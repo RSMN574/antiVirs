@@ -1,0 +1,61 @@
+<UserControl x:Class="AntiVirs.App.Pages.ScanPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Margin="28,24,28,20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <TextBlock Text="掃描" Style="{StaticResource PageTitle}" />
+        <WrapPanel x:Name="Modes" Grid.Row="1" Margin="0,14,0,0">
+            <Button Content="快速掃描" Style="{DynamicResource AccentButtonStyle}" Click="Quick" Margin="0,0,8,8" ToolTip="下載、桌面、暫存、開機程式與執行中的程式" />
+            <Button Content="完整掃描" Click="Full" Margin="0,0,8,8" ToolTip="所有本機磁碟，可能需要數小時" />
+            <Button Content="選擇資料夾…" Click="Folder" Margin="0,0,8,8" />
+            <Button Content="選擇檔案…" Click="PickFile" Margin="0,0,8,8" />
+        </WrapPanel>
+        <Border x:Name="ProgressPanel" Grid.Row="2" Style="{StaticResource Panel}" Margin="0,8,0,0" Visibility="Collapsed">
+            <StackPanel>
+                <DockPanel>
+                    <Button x:Name="StopButton" DockPanel.Dock="Right" Content="停止" Click="Stop" VerticalAlignment="Top" />
+                    <TextBlock x:Name="ProgressText" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
+                </DockPanel>
+                <ProgressBar x:Name="Bar" IsIndeterminate="True" Margin="0,12,0,8" AutomationProperties.Name="掃描進度" />
+                <TextBlock x:Name="CurrentFile" Style="{StaticResource Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" FontSize="12.5" />
+            </StackPanel>
+        </Border>
+        <Grid Grid.Row="3" Margin="0,18,0,0">
+            <ListView x:Name="Results" SelectionMode="Extended" SelectionChanged="Selected" HorizontalContentAlignment="Stretch"
+                      ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="掃描結果">
+                <ListView.ItemTemplate>
+                    <DataTemplate>
+                        <Grid Margin="0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="58" />
+                                <ColumnDefinition />
+                            </Grid.ColumnDefinitions>
+                            <Border Style="{StaticResource Tag}" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="0,2,0,0"
+                                    Background="{Binding Verdict, Converter={StaticResource SeverityBrush}}">
+                                <TextBlock Text="{Binding Verdict, Converter={StaticResource Text}}" Foreground="White" FontSize="12" />
+                            </Border>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock TextWrapping="Wrap"><Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold" /><Run Text="  " /><Run Text="{Binding Source, Mode=OneWay}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" /></TextBlock>
+                                <TextBlock Text="{Binding DisplayPath, Mode=OneWay}" TextWrapping="Wrap" Margin="0,2" />
+                                <TextBlock Text="{Binding Reasons, Converter={StaticResource Text}}" Style="{StaticResource Muted}" FontSize="12.5" />
+                            </StackPanel>
+                        </Grid>
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
+            <TextBlock x:Name="Empty" Style="{StaticResource Muted}" MaxWidth="520" HorizontalAlignment="Left" VerticalAlignment="Top" />
+        </Grid>
+        <WrapPanel x:Name="Actions" Grid.Row="4" Margin="0,12,0,0">
+            <Button x:Name="QuarantineButton" Content="隔離選取的檔案" Style="{DynamicResource AccentButtonStyle}" Click="QuarantineSelected" Margin="0,0,8,0" />
+            <Button x:Name="TrustButton" Content="信任" Click="Trust" Margin="0,0,8,0" ToolTip="以後不再回報內容相同的檔案" />
+            <Button x:Name="ShowButton" Content="開啟檔案位置" Click="Show" Margin="0,0,8,0" />
+            <Button x:Name="IgnoreButton" Content="從清單移除" Click="Ignore" ToolTip="檔案不變，下次掃描仍會回報" />
+        </WrapPanel>
+    </Grid>
+</UserControl>

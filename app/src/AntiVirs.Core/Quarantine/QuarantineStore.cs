@@ -84,6 +84,7 @@ public sealed partial class QuarantineStore(AppData data, AllowList allowed)
             {
                 File.Delete(container);
                 File.Delete(MetadataPath(id));
+                handle.Dispose();       // the Restart Manager cannot see a running program while we hold delete access
                 return FromError(error, path);
             }
             return new(QuarantineStatus.Done, "已隔離", item);

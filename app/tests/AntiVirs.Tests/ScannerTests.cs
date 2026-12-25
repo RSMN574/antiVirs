@@ -128,6 +128,14 @@ public sealed class ScannerTests : IDisposable
         Assert.Equal(FileOutcome.NotRelevant, box.Scanner.Scan(path).Outcome);     // "Skipped" would mean it tried
     }
 
+    [Theory]
+    [InlineData(@"C:\Windows\System32\x.exe", true)]
+    [InlineData(@"C:\Windows\Temp\x.exe", false)]
+    [InlineData(@"C:\Windows\System32\..\Temp\x.exe", false)]
+    [InlineData(@"C:\WindowsFake\x.exe", false)]
+    public void WindowsTempIsNotPartOfWindows(string path, bool expected) =>
+        Assert.Equal(expected, Core.Storage.PathRules.IsWindowsPath(path.Replace(@"C:\Windows", Environment.GetFolderPath(Environment.SpecialFolder.Windows))));
+
     [Fact]
     public void WindowsFilesHaveValidCatalogSignatures()
     {

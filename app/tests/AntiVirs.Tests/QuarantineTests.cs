@@ -107,6 +107,32 @@ public sealed class QuarantineTests : IDisposable
     }
 
     [Fact]
+    public void RunningProgramIsReportedAndCanBeStoppedFirst()
+    {
+        // A copy of cmd.exe with one byte added is no longer a Microsoft file, but still runs and waits for input.
+        var path = Path.Combine(box.Files, "running.exe");
+        File.WriteAllBytes(path, [.. File.ReadAllBytes(Path.Combine(Environment.SystemDirectory, "cmd.exe")), 0]);
+        using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path, "/d /q /k")
+        {
+            UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true,
+        })!;
+        try
+        {
+            var result = store.Add(Found(path));
+            Assert.Equal(QuarantineStatus.InUse, result.Status);
+            var user = Assert.Single(result.Users!);
+            Assert.Equal((process.Id, "running.exe", false), (user.ProcessId, user.Name, user.IsWindows));
+            Assert.True(File.Exists(path));
+            Assert.Empty(store.Items());
+
+            Assert.True(FileUsers.Stop(result.Users!));
+            Assert.Equal(QuarantineStatus.Done, store.Add(Found(path)).Status);
+            Assert.False(File.Exists(path));
+        }
+        finally { if (!process.HasExited) process.Kill(); }
+    }
+
+    [Fact]
     public void WindowsAndMicrosoftFilesAreRefused()
     {
         var notepad = Path.Combine(Environment.SystemDirectory, "notepad.exe");

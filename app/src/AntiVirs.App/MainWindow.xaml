@@ -1,12 +1,34 @@
-﻿<Window x:Class="AntiVirs.App.MainWindow"
+<Window x:Class="AntiVirs.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        xmlns:local="clr-namespace:AntiVirs.App"
-        mc:Ignorable="d"
-        Title="MainWindow" Height="450" Width="800">
+        Title="antiVirs" Icon="Assets/app.ico" Width="1080" Height="720" MinWidth="820" MinHeight="560"
+        FontFamily="{StaticResource UiFont}" FontSize="14" WindowStartupLocation="CenterScreen">
     <Grid>
-
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="196" />
+            <ColumnDefinition />
+        </Grid.ColumnDefinitions>
+        <ListBox x:Name="Nav" Margin="8,16,4,8" Background="Transparent" BorderThickness="0" SelectionChanged="Navigate"
+                 AutomationProperties.Name="頁面">
+            <ListBox.ItemTemplate>
+                <DataTemplate>
+                    <DockPanel LastChildFill="True" Height="24">
+                        <TextBlock Text="{Binding Icon}" FontFamily="{StaticResource IconFont}" FontSize="16" Width="30" VerticalAlignment="Center" />
+                        <Border DockPanel.Dock="Right" Style="{StaticResource Tag}" Background="{Binding BadgeBrush}"
+                                Visibility="{Binding HasBadge, Converter={StaticResource Visible}}">
+                            <TextBlock Text="{Binding Badge}" Foreground="White" FontSize="12" />
+                        </Border>
+                        <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+                    </DockPanel>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+            <ListBox.ItemContainerStyle>
+                <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                    <Setter Property="AutomationProperties.Name" Value="{Binding Label}" />
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                </Style>
+            </ListBox.ItemContainerStyle>
+        </ListBox>
+        <ContentControl x:Name="Host" Grid.Column="1" Focusable="False" />
     </Grid>
 </Window>

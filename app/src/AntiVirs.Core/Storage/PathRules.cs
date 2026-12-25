@@ -24,7 +24,8 @@ public static class PathRules
         catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException) { return false; }
     }
 
-    public static bool IsWindowsPath(string path) => IsUnder(path, Windows);
+    /// <summary>Part of Windows itself. Windows\Temp is writable by every user, so it does not count.</summary>
+    public static bool IsWindowsPath(string path) => IsUnder(path, Windows) && !IsUnder(path, Path.Combine(Windows, "Temp"));
 
     public static bool IsSecretStore(string path) => SecretFiles.Contains(Path.GetFileName(path));
 
