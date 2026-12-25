@@ -42,7 +42,7 @@ Download the zip from [Releases](https://github.com/RSMN574/antiVirs/releases/la
 - **It does not replace Microsoft Defender. Keep Defender on.** Blocking a program *before* it runs needs a kernel driver signed by Microsoft. This app runs in user mode and reacts right after a file appears or a program starts.
 - **Vulnerability data is not virus signatures.** A CVE says which software has a hole. It does not identify malware, and a vulnerable program does not mean you were attacked.
 - **It cannot see what a program sent.** "Read documents and uploaded" means both happened within ten minutes. Cloud drives and backup tools do this all the time.
-- By default open files are checked about once a second, so a file that is read and closed at once can be missed. Upload totals from Windows arrive about once a minute. *Precise mode* sees every read and upload, but Windows only allows it to administrators, so you start it yourself.
+- By default open files are checked about once a second, so a file that is read and closed at once can be missed. Upload totals from Windows arrive about once a minute. *Precise mode* records reads and uploads as they happen, but Windows only allows it to administrators, so you start it yourself. It can still miss a cached file that a program maps into memory instead of reading.
 - Camera and microphone use comes from the records Windows keeps. Malware with administrator rights could avoid or change them.
 - Without an abuse.ch key it has only a few built-in signatures and relies on traits, AMSI and Defender.
 - Only software it can recognise is checked for vulnerabilities. The app shows how many programs that is. Office click-to-run and Java are not version-matched.

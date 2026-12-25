@@ -10,7 +10,7 @@ public sealed record SensorAlert(SensorUse Use, ProgramTrust Trust, bool FirstTi
 /// <summary>
 /// Watches who uses the camera, microphone, location and screen capture, and which programs read documents and
 /// send data. It only reports. Without administrator rights open files are sampled, so a file that is read and
-/// closed at once can be missed; with them every read is seen (<see cref="Precise"/>).
+/// closed at once can be missed; with them reads are seen as they happen (<see cref="Precise"/>).
 /// </summary>
 public sealed class PrivacyMonitor(Settings settings, AppData data) : IDisposable
 {

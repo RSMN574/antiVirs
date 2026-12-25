@@ -39,7 +39,8 @@ internal static class TraceEvents
 }
 
 /// <summary>
-/// Precise mode: a live Windows event trace of every file read and every byte sent, by process.
+/// Precise mode: a live Windows event trace of files read and bytes sent, by process. Files that are already
+/// cached and mapped into memory cause no read event.
 /// Windows only allows this to administrators. Only names and sizes are in the events, never content.
 /// </summary>
 public sealed unsafe partial class FileTrace : IDisposable

@@ -74,7 +74,7 @@ public partial class PrivacyPage : UserControl
         NoUploads.Visibility = Services.Uploads.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         PreciseButton.Visibility = Environment.IsPrivilegedProcess ? Visibility.Collapsed : Visibility.Visible;
         Mode.Text = !Services.Settings.WatchUploads ? "已在設定中關閉這項監控。"
-            : Services.Privacy.Precise ? "精確模式：記錄每一次讀檔與上傳。"
+            : Services.Privacy.Precise ? "精確模式：在讀檔與上傳發生時就記錄。少數特殊的讀檔方式仍可能漏掉。"
             : Environment.IsPrivilegedProcess ? "精確模式無法啟動，改用定時檢查。"
             : "目前是定時檢查，讀完就關的檔案可能漏掉。精確模式需要系統管理員權限。";
     }

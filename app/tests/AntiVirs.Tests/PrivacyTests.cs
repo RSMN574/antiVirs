@@ -135,16 +135,14 @@ public sealed class OpenFileTests : IDisposable
     private readonly Sandbox box = new();
     public void Dispose() => box.Dispose();
 
-    [Theory]
-    [InlineData("cmd.exe", "/d /q /s /c \"findstr text < \"{0}\"\"")]
-    [InlineData("findstr.exe", "text \"{0}\"")]
-    public void FilesOpenForReadingInAnotherProgramAreListed(string program, string arguments)
+    [Fact]
+    public void FilesOpenForReadingInAnotherProgramAreListed()
     {
         var path = box.Write("보고서 1.docx", "x");
         // cmd opens the file and holds it while findstr waits for us to read its output. Given the name itself, findstr
         // could not open it on a Windows whose code page lacks these letters.
         File.WriteAllText(path, string.Concat(Enumerable.Repeat("line of text\r\n", 50000)));
-        using var reader = Process.Start(new ProcessStartInfo(program, string.Format(arguments, path)) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true })!;
+        using var reader = Process.Start(new ProcessStartInfo("cmd.exe", $"/d /q /s /c \"findstr text < \"{path}\"\"") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true })!;
         try
         {
             var files = new List<string>();
@@ -207,7 +205,10 @@ public sealed class FileTraceTests : IDisposable
         Assert.Equal(counted ? (77, 1500u) : null, TraceEvents.Sent(id, data));
     }
 
-    /// <summary>The real trace needs administrator rights, which the CI runner has.</summary>
+    /// <summary>
+    /// findstr maps a file it is given by name into memory, which causes no read event once the file is cached.
+    /// From standard input it reads normally. The real trace needs administrator rights, which the CI runner has.
+    /// </summary>
     [Fact]
     public void RealTraceSeesReadsAndUploadsOfAnotherProgram()
     {
@@ -226,7 +227,7 @@ public sealed class FileTraceTests : IDisposable
         using var udp = new UdpClient();
         var seen = SpinWait.SpinUntil(() =>
         {
-            using (var p = Process.Start(new ProcessStartInfo("findstr.exe", $"zzz \"{path}\"") { UseShellExecute = false, CreateNoWindow = true })!) p.WaitForExit();
+            using (var p = Process.Start(new ProcessStartInfo("cmd.exe", $"/d /q /s /c \"findstr zzz < \"{path}\"\"") { UseShellExecute = false, CreateNoWindow = true })!) p.WaitForExit();
             udp.Send(new byte[1000], new IPEndPoint(IPAddress.Parse("192.0.2.1"), 9));      // a documentation address: goes nowhere
             Thread.Sleep(500);
             return reads.Contains(path, StringComparer.OrdinalIgnoreCase) && Interlocked.Read(ref sent) >= 1000;
