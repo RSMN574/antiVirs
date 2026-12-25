@@ -1,0 +1,199 @@
+using System.Buffers;
+using System.IO.Compression;
+using System.Security.Cryptography;
+using AntiVirs.Core.Storage;
+
+namespace AntiVirs.Core.Scanning;
+
+/// <summary>Checks a single file. Thread-safe. Never changes anything.</summary>
+public sealed class FileScanner(HashStore hashes, AllowList allowed, Settings settings, AppData data, Amsi? amsi = null) : IDisposable
+{
+    private const int WholeFileLimit = 64 << 20;    // larger files are hashed from disk
+    private const int ContentLimit = 16 << 20;      // rules look at the first 16 MB
+    private const int MaxEntries = 2000;
+    private const long MaxEntryBytes = 64L << 20;
+    private const long MaxArchiveBytes = 256L << 20;
+    private const int MaxDepth = 2;
+
+    private volatile RuleSet rules = RuleSet.Bundled();
+
+    public RuleSet Rules { get => rules; set => rules = value; }
+
+    public FileScanResult Scan(string path, CancellationToken cancel = default)
+    {
+        try
+        {
+            path = Path.GetFullPath(path);
+            var attributes = File.GetAttributes(path);
+            if (attributes.HasFlag(FileAttributes.Directory) || PathRules.IsSecretStore(path) || FileKinds.IsBulkData(path)) return FileScanResult.NotRelevant;
+            if (PathRules.IsUnder(path, data.QuarantineDirectory) || settings.IsExcluded(path)) return FileScanResult.NotRelevant;
+            if (PathRules.IsCloudOnly(attributes)) return FileScanResult.Skip("檔案只在雲端");
+
+            using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1, FileOptions.SequentialScan);
+            var length = file.Length;
+            if (length == 0) return FileScanResult.NotRelevant;
+
+            Span<byte> head = stackalloc byte[64];
+            head = head[..file.ReadAtLeast(head, head.Length, throwOnEndOfStream: false)];
+            if (FileKinds.Detect(path, head) == FileKind.Other && FileKinds.FromName(path) == FileKind.Other)
+                return FileScanResult.NotRelevant;
+            file.Position = 0;
+
+            string sha256;
+            var size = (int)Math.Min(length, length <= WholeFileLimit ? WholeFileLimit : ContentLimit);
+            var buffer = ArrayPool<byte>.Shared.Rent(size);
+            try
+            {
+                var read = file.ReadAtLeast(buffer.AsSpan(0, size), size, throwOnEndOfStream: false);
+                var content = buffer.AsMemory(0, read);
+                if (length <= WholeFileLimit) sha256 = Convert.ToHexStringLower(SHA256.HashData(content.Span));
+                else
+                {
+                    using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+                    hash.AppendData(content.Span);
+                    var chunk = ArrayPool<byte>.Shared.Rent(1 << 20);
+                    try
+                    {
+                        while (file.Read(chunk) is > 0 and var n)
+                        {
+                            cancel.ThrowIfCancellationRequested();
+                            hash.AppendData(chunk, 0, n);
+                        }
+                    }
+                    finally { ArrayPool<byte>.Shared.Return(chunk); }
+                    sha256 = Convert.ToHexStringLower(hash.GetHashAndReset());
+                }
+                return Inspect(new Subject(path, null, sha256, length, content, 0), new Budget(), cancel);
+            }
+            finally { ArrayPool<byte>.Shared.Return(buffer); }
+        }
+        catch (IOException e) when ((e.HResult & 0xFFFF) is 225 or 226)     // ERROR_VIRUS_INFECTED, ERROR_VIRUS_DELETED
+        {
+            return FileScanResult.Hit(new Detection(path, null, "", 0, Verdict.Malicious, "Defender 已攔截", "Microsoft Defender", 100,
+                ["Defender 判定為惡意並拒絕開啟此檔案"], ""));
+        }
+        catch (FileNotFoundException) { return FileScanResult.NotRelevant; }
+        catch (DirectoryNotFoundException) { return FileScanResult.NotRelevant; }
+        catch (UnauthorizedAccessException) { return FileScanResult.Skip("沒有讀取權限"); }
+        catch (Exception e) when (e is IOException or NotSupportedException or ArgumentException) { return FileScanResult.Skip("無法讀取：" + e.Message); }
+    }
+
+    private sealed record Subject(string Path, string? Inner, string Sha256, long Length, ReadOnlyMemory<byte> Content, int Depth)
+    {
+        public string Name => Inner ?? Path;
+    }
+
+    private sealed class Budget { public int Entries = MaxEntries; public long Bytes = MaxArchiveBytes; }
+
+    private FileScanResult Inspect(Subject subject, Budget budget, CancellationToken cancel)
+    {
+        cancel.ThrowIfCancellationRequested();
+        if (allowed.Contains(subject.Sha256)) return FileScanResult.Allowed;
+        if (hashes.Find(subject.Sha256) is { } malware)
+            return Hit(subject, Verdict.Malicious, malware, "已知惡意程式特徵碼", 100, ["SHA-256 與已知惡意程式相同"], "");
+
+        var content = subject.Content.Span;
+        var kind = FileKinds.Detect(subject.Name, content[..Math.Min(64, content.Length)]);
+
+        var signature = subject.Inner is null && kind is FileKind.Pe or FileKind.Script or FileKind.Package && subject.Inner is null
+            ? Authenticode.Check(subject.Path)
+            : SignatureInfo.Unknown;
+        if (signature.IsValid) return FileScanResult.Clean;
+
+        if (kind != FileKind.Archive && content.Length <= ContentLimit * 2 && !IsLibraryCode(subject.Path)
+            && amsi?.IsMalware(content, Path.GetFileName(subject.Name)) == true)
+            return Hit(subject, Verdict.Malicious, "Windows 防毒引擎偵測", "AMSI", 100, ["Windows 目前使用的防毒引擎判定為惡意"], signature.Signer);
+
+        var found = new List<RuleSet.Match>();
+        if (kind is FileKind.Pe or FileKind.Script or FileKind.Shortcut)
+            found.AddRange(rules.Test(kind, RuleSet.ToSearchText(content[..Math.Min(content.Length, ContentLimit)])));
+        if (found.Find(m => m.Malicious) is { } certain)
+            return Hit(subject, Verdict.Malicious, certain.Name, "內容規則 " + certain.Id, 100, [certain.Name], signature.Signer);
+
+        var pe = kind == FileKind.Pe ? PeAnalysis.Read(content) : PeFacts.Invalid;
+        var signals = Heuristics.Inspect(subject.Inner ?? subject.Path, kind, signature, pe, FromInternet(subject.Path));
+        signals.AddRange(found.Select(m => new Signal(m.Id, m.Score, m.Name)));
+        if (Heuristics.IsSuspicious(signals))
+        {
+            var ordered = signals.OrderByDescending(s => s.Score).ToList();
+            return Hit(subject, Verdict.Suspicious, Label(ordered[0]), "行為特徵", Math.Min(99, signals.Sum(s => s.Score)),
+                [.. ordered.Select(s => s.Reason)], signature.Signer);
+        }
+        return kind == FileKind.Archive && subject.Depth < MaxDepth ? InspectArchive(subject, budget, cancel) : FileScanResult.Clean;
+    }
+
+    private FileScanResult InspectArchive(Subject subject, Budget budget, CancellationToken cancel)
+    {
+        if (subject.Length > subject.Content.Length) return FileScanResult.Skip("壓縮檔太大，只比對了特徵碼");
+        try
+        {
+            using var stream = new MemoryStream(subject.Content.ToArray(), writable: false);
+            using var archive = new ZipArchive(stream, ZipArchiveMode.Read);
+            string? skipped = null;
+            foreach (var entry in archive.Entries)
+            {
+                cancel.ThrowIfCancellationRequested();
+                if (entry.Length == 0 || FileKinds.FromName(entry.Name) == FileKind.Other) continue;
+                if (entry.IsEncrypted) { skipped = "壓縮檔有密碼，無法檢查內容"; continue; }
+                if (--budget.Entries < 0 || budget.Bytes <= 0) return FileScanResult.Skip("壓縮檔內容太多，只檢查了一部分");
+                var bytes = ReadLimited(entry, Math.Min(MaxEntryBytes, budget.Bytes));
+                if (bytes is null) { budget.Bytes -= MaxEntryBytes; skipped = "壓縮檔內有過大的檔案，未檢查"; continue; }
+                budget.Bytes -= bytes.Length;
+                var inner = subject.Inner is null ? entry.FullName : subject.Inner + " › " + entry.FullName;
+                var result = Inspect(new Subject(subject.Path, inner, Convert.ToHexStringLower(SHA256.HashData(bytes)), bytes.Length, bytes, subject.Depth + 1), budget, cancel);
+                if (result.Outcome == FileOutcome.Detected) return result;
+                skipped ??= result.SkipReason;
+            }
+            return skipped is null ? FileScanResult.Clean : FileScanResult.Skip(skipped);
+        }
+        catch (Exception e) when (e is InvalidDataException or IOException or NotSupportedException or ArgumentException)
+        {
+            return FileScanResult.Skip("壓縮檔損壞或格式不支援");
+        }
+    }
+
+    /// <summary>The size in the zip header can lie, so count while reading. Null when over the limit.</summary>
+    private static byte[]? ReadLimited(ZipArchiveEntry entry, long limit)
+    {
+        if (entry.Length > limit) return null;
+        using var source = entry.Open();
+        using var copy = new MemoryStream();
+        var buffer = new byte[81920];
+        int read;
+        while ((read = source.Read(buffer)) > 0)
+        {
+            if (copy.Length + read > limit) return null;
+            copy.Write(buffer, 0, read);
+        }
+        return copy.ToArray();
+    }
+
+    private static FileScanResult Hit(Subject s, Verdict verdict, string name, string source, int score, IReadOnlyList<string> reasons, string signer) =>
+        FileScanResult.Hit(new Detection(s.Path, s.Inner, s.Sha256, s.Length, verdict, name, source, score, reasons, signer));
+
+    private static string Label(Signal strongest) => strongest.Group switch
+    {
+        "disguise" => "偽裝的檔案",
+        "masquerade" => "冒充系統程式",
+        "signature" => "簽章遭竄改的程式",
+        _ => strongest.Reason,
+    };
+
+    /// <summary>Installed packages hold hundreds of thousands of small scripts. Rules and hashes still apply to them.</summary>
+    private static bool IsLibraryCode(string path) =>
+        path.Contains(@"\node_modules\", StringComparison.OrdinalIgnoreCase) || path.Contains(@"\site-packages\", StringComparison.OrdinalIgnoreCase);
+
+    private static bool FromInternet(string path)
+    {
+        try
+        {
+            using var reader = new StreamReader(path + ":Zone.Identifier");
+            for (var i = 0; i < 20 && reader.ReadLine() is { } line; i++)
+                if (line.StartsWith("ZoneId=", StringComparison.OrdinalIgnoreCase)) return line.AsSpan(7).Trim() is "3" or "4";
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException) { }
+        return false;
+    }
+
+    public void Dispose() => amsi?.Dispose();
+}

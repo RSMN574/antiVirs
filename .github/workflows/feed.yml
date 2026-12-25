@@ -1,0 +1,61 @@
+# Rebuilds the vulnerability feed every hour and publishes it to the "feed" branch.
+# That branch always holds a single commit, so the repository does not grow.
+name: Vulnerability feed
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['feed/**', '.github/workflows/feed.yml']
+
+permissions:
+  contents: write
+  actions: write      # keep the schedule alive, see the last step
+
+concurrency:
+  group: feed
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.repository == 'RSMN574/antiVirs'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Tests
+        working-directory: feed
+        run: python3 -m unittest -q test_build_feed
+
+      - name: Get the last published feed
+        run: |
+          mkdir -p "$RUNNER_TEMP/previous"
+          if git fetch --depth 1 origin feed; then
+            git archive FETCH_HEAD | tar -x -C "$RUNNER_TEMP/previous"
+          fi
+
+      - name: Build
+        run: python3 feed/build_feed.py --out "$RUNNER_TEMP/out" --previous "$RUNNER_TEMP/previous" --workers 2
+
+      - name: Publish
+        run: |
+          cd "$RUNNER_TEMP/out"
+          git init -q -b feed
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "feed: $(date -u +%Y-%m-%dT%H:%MZ)"
+          git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)" \
+            push -q --force "https://github.com/$GITHUB_REPOSITORY.git" feed:feed
+
+      # GitHub turns off schedules in repositories without commits for 60 days.
+      - name: Keep the schedule enabled
+        if: github.event_name == 'schedule'
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/feed.yml/enable"
+        env:
+          GH_TOKEN: ${{ github.token }}
