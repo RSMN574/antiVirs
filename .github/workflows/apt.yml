@@ -60,7 +60,7 @@ jobs:
           export GNUPGHOME="$RUNNER_TEMP/key"; mkdir -m 700 "$GNUPGHOME"
           trap 'gpgconf --kill all; rm -rf "$GNUPGHOME"' EXIT
           [ -n "$KEY" ] || { echo "::error::The secret APT_SIGNING_KEY is missing. See app/apt/README.md."; exit 1; }
-          gpg --batch --quiet --import <<< "$KEY"
+          gpg --batch --quiet --import <<< "$KEY" || { echo "::error::APT_SIGNING_KEY does not hold a key. Make a new one with new-signing-key.ps1 -Replace."; exit 1; }
           bash app/apt/build-repo.sh debs site/apt "$ADDRESS"
           # Computers trust the public key in this repository. A different one would lock them out.
           gpg --show-keys --with-colons app/apt/antivirs.asc | grep '^fpr' > expected
