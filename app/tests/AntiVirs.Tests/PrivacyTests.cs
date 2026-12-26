@@ -138,6 +138,17 @@ public sealed class UploadAnalysisTests
         Assert.Equal((PrivacyLevel.Warning, 30_000L), Assert.Single(analysis.Evaluate(T0.AddSeconds(30))) is var f ? (f.Level, f.Sent) : default);
     }
 
+    /// <summary>A look can take seconds on a busy computer. Data counted before the documents were noticed may still be theirs.</summary>
+    [Fact]
+    public void DocumentsCountFromTheLookBeforeTheyWereNoticed()
+    {
+        analysis.Sent(@"D:\odd.exe", 10, T0.AddSeconds(-20));
+        analysis.Sent(@"D:\odd.exe", 1, T0.AddSeconds(3));
+        analysis.Sent(@"D:\odd.exe", 300_000, T0.AddSeconds(6));
+        for (var i = 0; i < 6; i++) analysis.Read(@"D:\odd.exe", $@"C:\Users\a\Documents\{i}.docx", T0.AddSeconds(8), since: T0.AddSeconds(4));
+        Assert.Equal(300_001, Assert.Single(analysis.Evaluate(T0.AddSeconds(8))).Sent);
+    }
+
     /// <summary>Opening a connection counts as one byte, often just before the documents are seen.</summary>
     [Fact]
     public void DataSentRightAfterReadingIsNotAddedToWhatWasSentBefore()

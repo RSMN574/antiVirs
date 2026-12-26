@@ -31,7 +31,7 @@ This repository holds two separate tools:
 Downloads are on the [Releases](https://github.com/RSMN574/antiVirs/releases/latest) page. The interface is in Traditional Chinese.
 
 - **Windows 10 / 11**: unzip and start `antiVirs.exe`. There is nothing to install and no administrator rights are needed.
-- **Debian, Ubuntu and relatives**: `sudo apt install ./antivirs_*_amd64.deb` (or `_arm64.deb`), then open antiVirs from the menu.
+- **Debian, Ubuntu and relatives**: [install with apt](#install-with-apt), the desktop app or only the command line.
 - **Other Linux distributions**: unpack the `.tar.gz` and start `./antivirs`. See [Linux](#linux) for what differs.
 
 > The program is not code-signed, so Windows SmartScreen will warn about it. Compare the download with the published SHA-256, or [build it yourself](#build-the-app).
@@ -46,6 +46,26 @@ This list describes Windows. [Linux](#linux) uses what that system offers instea
 
 ## Linux
 
+### Install with apt
+
+For Debian 12 and later, Ubuntu 22.04 and later, and their relatives, on x64 and arm64. Add the repository once:
+
+```bash
+sudo curl -fsSLo /etc/apt/sources.list.d/antivirs.sources https://rsmn574.github.io/antiVirs/apt/antivirs.sources
+sudo apt update
+```
+
+Then install one of the two. Updates come with `sudo apt upgrade`.
+
+```bash
+sudo apt install antivirs        # desktop app, includes the command line
+sudo apt install antivirs-cli    # command line only, for servers
+```
+
+To remove everything: `sudo apt purge antivirs antivirs-cli` and `sudo rm /etc/apt/sources.list.d/antivirs.sources`. The repository is signed, and its key is trusted for this repository only. Without the repository, download both `.deb` files from the [Releases](https://github.com/RSMN574/antiVirs/releases/latest) page and run `sudo apt install ./antivirs*.deb`.
+
+### What differs
+
 The same six pages, with these differences:
 
 - **Scan**: signatures, content rules for Linux malware and behaviour traits. If ClamAV is installed it can be used as well. Files that match an installed package are only checked against signatures and rules.
@@ -58,7 +78,7 @@ The same six pages, with these differences:
 
 ## Command line
 
-`antivirs-cli` (Linux) or `antivirs-cli.exe` (Windows) does the same checks without a desktop. It only reports; it never moves or deletes a file.
+`antivirs-cli` ([Linux](#install-with-apt)) or `antivirs-cli.exe` (in the Windows download) does the same checks without a desktop. It only reports; it never moves or deletes a file.
 
 | Command | |
 |---|---|

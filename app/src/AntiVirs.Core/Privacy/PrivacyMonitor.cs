@@ -19,6 +19,8 @@ public sealed class PrivacyMonitor(Settings settings, AppData data) : IDisposabl
     private readonly ConcurrentDictionary<string, (DateTime Modified, ProgramTrust Trust)> trust = new(PathRules.Comparer);
     private readonly ConcurrentDictionary<int, string?> processes = new();
     private readonly HashSet<int> stuck = [];
+    private HashSet<int> known = [];
+    private List<int> recent = [];
     private readonly Lock gate = new();
     private string KnownFile => Path.Combine(data.Root, "sensor-apps.json");
     private CancellationTokenSource? stop;
@@ -120,6 +122,13 @@ public sealed class PrivacyMonitor(Settings settings, AppData data) : IDisposabl
         var counter = new UploadCounter();
         var schedule = new Dictionary<int, Look>();
         var nextCount = DateTime.MinValue;
+        var before = DateTimeOffset.Now;                                    // when the last look began
+        async Task Count()
+        {
+            nextCount = DateTime.UtcNow.Add(UploadCounter.Interval);
+            try { foreach (var (program, bytes) in await counter.NextAsync()) analysis.Sent(program, bytes, DateTimeOffset.Now); }
+            catch (Exception e) when (e is System.Runtime.InteropServices.COMException or UnauthorizedAccessException) { data.Log("upload counter: " + e.Message); nextCount = DateTime.UtcNow.AddMinutes(10); }
+        }
         try
         {
             while (true)
@@ -130,19 +139,18 @@ public sealed class PrivacyMonitor(Settings settings, AppData data) : IDisposabl
                         (id, bytes) => { if (Program(id) is { } p) analysis.Sent(p, bytes, DateTimeOffset.Now); }, data.Log);
                     if (trace is null)
                     {
-                        await Sample(analysis, schedule, cancel);
-                        if (DateTime.UtcNow >= nextCount)
-                        {
-                            nextCount = DateTime.UtcNow.Add(UploadCounter.Interval);
-                            try { foreach (var (program, bytes) in await counter.NextAsync()) analysis.Sent(program, bytes, DateTimeOffset.Now); }
-                            catch (Exception e) when (e is System.Runtime.InteropServices.COMException or UnauthorizedAccessException) { data.Log("upload counter: " + e.Message); nextCount = DateTime.UtcNow.AddMinutes(10); }
-                        }
+                        // The first look can take many seconds, and what is sent meanwhile is news. So count from before it.
+                        if (nextCount == DateTime.MinValue) { before = DateTimeOffset.Now; await Count(); }
+                        var began = DateTimeOffset.Now;
+                        await Sample(analysis, schedule, before, cancel);
+                        before = began;
+                        if (DateTime.UtcNow >= nextCount) await Count();
                     }
                     foreach (var finding in analysis.Evaluate(DateTimeOffset.Now))
                         if (!settings.TrustedUploaders.Contains(finding.Program, PathRules.Comparer)) UploadFound?.Invoke(finding);
                     Forget();
                 }
-                else { trace?.Dispose(); trace = null; }
+                else if (nextCount != DateTime.MinValue || trace is not null) { trace?.Dispose(); trace = null; counter = new(); nextCount = DateTime.MinValue; }
                 await Task.Delay(1000, cancel);
             }
         }
@@ -177,18 +185,27 @@ public sealed class PrivacyMonitor(Settings settings, AppData data) : IDisposabl
         public string Program => program;
         public TimeSpan Interval => interval;
         public DateTime Next;
+        public DateTimeOffset? Last;
     }
 
     /// <summary>
     /// Look at the files that programs hold open: every second for unsigned programs and script hosts, less often for
     /// the rest and for the few that are slow to look at.
     /// </summary>
-    private async Task Sample(UploadAnalysis analysis, Dictionary<int, Look> schedule, CancellationToken cancel)
+    private async Task Sample(UploadAnalysis analysis, Dictionary<int, Look> schedule, DateTimeOffset before, CancellationToken cancel)
     {
         var now = DateTime.UtcNow;
         var ids = Ids().ToHashSet();
         foreach (var id in processes.Keys.Where(i => !ids.Contains(i))) processes.TryRemove(id, out _);
         foreach (var id in schedule.Keys.Where(i => !ids.Contains(i)).ToList()) schedule.Remove(id);
+        // What was new at the last look may have been a shell about to become the program it starts. Ask once more.
+        foreach (var id in recent)
+        {
+            schedule.Remove(id);
+            processes.TryRemove(id, out _);
+        }
+        recent = [.. ids.Where(i => !known.Contains(i))];
+        known = ids;
         foreach (var id in ids)
         {
             if (schedule.ContainsKey(id) || stuck.Contains(id) || Program(id) is not { } program) continue;
@@ -204,7 +221,9 @@ public sealed class PrivacyMonitor(Settings settings, AppData data) : IDisposabl
             {
                 Volatile.Write(ref current, id);
                 var started = Stopwatch.GetTimestamp();
-                foreach (var file in OpenFiles.Of(id)) analysis.Read(look.Program, file, DateTimeOffset.Now);
+                var time = DateTimeOffset.Now;
+                foreach (var file in OpenFiles.Of(id)) analysis.Read(look.Program, file, time, look.Last ?? before);
+                look.Last = time;
                 var cost = Stopwatch.GetElapsedTime(started);
                 look.Next = DateTime.UtcNow + (cost.TotalMilliseconds > 10 ? look.Interval + cost * CostFactor : look.Interval);
             }

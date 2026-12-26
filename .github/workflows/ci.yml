@@ -49,6 +49,14 @@ jobs:
         shell: powershell
         run: powershell -NoProfile -ExecutionPolicy Bypass -File .\app\publish.ps1
 
+      - uses: actions/upload-artifact@v5
+        with:
+          name: windows-package
+          path: |
+            dist/*.zip
+            dist/*.zip.sha256
+          retention-days: 7
+
   linux:
     runs-on: ubuntu-latest
     steps:
@@ -74,11 +82,25 @@ jobs:
           bash app/package-linux.sh x64
           bash app/package-linux.sh arm64
 
+      # The real one is built and signed when a release is published, see apt.yml.
+      - name: Build an apt repository with a throwaway key
+        run: |
+          sudo apt-get install -y -qq apt-utils > /dev/null
+          export GNUPGHOME="$RUNNER_TEMP/key"
+          bash app/apt/test-key.sh
+          bash app/apt/build-repo.sh dist apt file:/repo/apt
+
       - uses: actions/upload-artifact@v5
         with:
           name: linux-packages
           path: dist/
           retention-days: 7
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: apt-test
+          path: apt/
+          retention-days: 1
 
   linux-package:
     needs: linux
@@ -99,11 +121,13 @@ jobs:
 
       - uses: actions/download-artifact@v6
         with:
-          name: linux-packages
-          path: dist
+          name: apt-test
+          path: apt
 
-      - name: Install, run and remove in a clean ${{ matrix.image }}
-        run: docker run --rm -v "$PWD:/repo:ro" ${{ matrix.image }} bash -c 'bash /repo/app/tests/test-package.sh /repo/dist/antivirs_*_${{ matrix.arch }}.deb'
+      - name: Install with apt, run and remove in a clean ${{ matrix.image }}
+        run: |
+          version="$(sed -n 's|.*<Version>\(.*\)</Version>.*|\1|p' app/Directory.Build.props | tr -d '\r')"
+          docker run --rm -v "$PWD:/repo:ro" ${{ matrix.image }} bash /repo/app/tests/test-package.sh /repo/apt/antivirs.sources "$version"
 
   feed:
     runs-on: ubuntu-latest
