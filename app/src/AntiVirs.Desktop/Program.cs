@@ -17,14 +17,14 @@ internal static class Program
             App.Refusal = why;
             return Build().StartWithClassicDesktopLifetime([]);
         }
-        AppData data;
-        try { data = AppData.Default(); }
+        SingleInstance? claimed;
+        try { claimed = SingleInstance.Claim(AppData.Default()); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            Console.Error.WriteLine("無法建立資料夾：" + e.Message);
+            Console.Error.WriteLine("無法使用資料夾：" + e.Message);
             return 1;
         }
-        using var single = SingleInstance.Claim(data);
+        using var single = claimed;
         if (single is null) return 0;                                       // the running one shows its window
         App.Single = single;
         return Build().StartWithClassicDesktopLifetime(args);
