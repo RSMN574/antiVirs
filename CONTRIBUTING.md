@@ -6,15 +6,17 @@ Thanks for helping! The repository has two tools with different rules.
 
 1. **The user decides.** Nothing is quarantined, stopped or deleted without a confirmation. Never delete automatically.
 2. **Never lose a file.** Remove the original only after the quarantined copy has been read back and verified.
-3. **Leave Windows alone.** Refuse Windows components and files signed by Microsoft.
+3. **Leave the system alone.** Refuse Windows components, files signed by Microsoft, and files of Linux packages.
 4. **The software list, files and paths stay on the PC.** No telemetry, no uploads.
 5. **Be honest.** Never claim "your PC is safe", and never present a CVE as an infection.
 6. **Being unsigned is not enough.** A suspicious verdict needs at least two independent signals.
 
 ```powershell
 dotnet test app\AntiVirs.slnx
-cd feed; python -m unittest test_build_feed
+cd feed; python -m unittest test_build_feed test_build_linux
 ```
+
+The Linux half of the code is in `Platforms/Linux`; its tests run with `app/tests/run-linux-tests.sh`.
 
 To teach the app a new program, add it to `feed/catalog.json`.
 

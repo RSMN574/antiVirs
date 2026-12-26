@@ -14,7 +14,8 @@ public static class LoginStart
         set
         {
             if (!value) { System.IO.File.Delete(File); return; }
-            var text = $"[Desktop Entry]\nType=Application\nName=antiVirs\nComment=背景監控\nExec={Quote(Environment.ProcessPath!)} --tray\nIcon=antivirs\nTerminal=false\nX-GNOME-Autostart-enabled=true\n";
+            // TryExec: after antiVirs is removed, desktops skip the entry without an error.
+            var text = $"[Desktop Entry]\nType=Application\nName=antiVirs\nComment=背景監控\nTryExec={Environment.ProcessPath!.Replace("\\", "\\\\")}\nExec={Quote(Environment.ProcessPath!)} --tray\nIcon=antivirs\nTerminal=false\nX-GNOME-Autostart-enabled=true\n";
             AppData.WriteAtomic(File, System.Text.Encoding.UTF8.GetBytes(text));
         }
     }

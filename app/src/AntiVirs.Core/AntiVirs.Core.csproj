@@ -15,8 +15,9 @@
   <!-- Both folders define the same types. Each target compiles one of them. -->
   <ItemGroup Condition="'$(OnWindows)' == 'true'">
     <Compile Remove="Platforms\Linux\**" />
-    <!-- For DPAPI (ProtectedData), which ships with the desktop runtime. -->
-    <FrameworkReference Include="Microsoft.WindowsDesktop.App" />
+    <!-- DPAPI and event logs. The desktop runtime has them too, but would double the size of the command-line program. -->
+    <PackageReference Include="System.Diagnostics.EventLog" Version="10.0.0" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.0" />
     <EmbeddedResource Include="..\..\..\feed\rules.json" LogicalName="rules.json" />
   </ItemGroup>
   <ItemGroup Condition="'$(OnWindows)' != 'true'">

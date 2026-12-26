@@ -3,7 +3,6 @@ using AntiVirs.Desktop.Pages;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
-using Avalonia.Threading;
 
 namespace AntiVirs.Desktop;
 
@@ -50,7 +49,7 @@ public sealed partial class MainWindow : Window
             new("settings", "設定", "Sliders", () => new SettingsPage()),
         ];
         Nav.ItemsSource = items;
-        Nav.SelectedIndex = 0;
+        ShowPage();                                                         // the list reports its first selection before SelectedItem is set
         App.Services.PropertyChanged += (_, _) => UpdateBadges();
         UpdateBadges();
     }
@@ -86,10 +85,12 @@ public sealed partial class MainWindow : Window
     public void Repaint()
     {
         Host.Content = null;
-        Dispatcher.UIThread.Post(() => Navigate(null, null));               // within one step the page would stay blank
+        ShowPage();
     }
 
-    private void Navigate(object? sender, SelectionChangedEventArgs? e)
+    private void Navigate(object? sender, SelectionChangedEventArgs e) => ShowPage();
+
+    private void ShowPage()
     {
         if (Nav.SelectedItem is NavItem item) Host.Content = item.Page;
     }

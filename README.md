@@ -2,7 +2,7 @@
 
 # 🛡️ antiVirs
 
-**Open-source antivirus companion and infostealer forensics for Windows**
+**Open-source antivirus companion for Windows and Linux, and infostealer forensics for Windows**
 
 Real-time file checks · quarantine you control · your installed software matched against regularly updated data on known-exploited vulnerabilities
 
@@ -11,6 +11,7 @@ Real-time file checks · quarantine you control · your installed software match
 [![Release](https://img.shields.io/github/v/release/RSMN574/antiVirs)](https://github.com/RSMN574/antiVirs/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 ![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?logo=windows&logoColor=white)
+![Linux](https://img.shields.io/badge/Linux-x64%20%7C%20arm64-FCC624?logo=linux&logoColor=black)
 
 **English** | [繁體中文](README.zh-TW.md)
 
@@ -20,14 +21,18 @@ Real-time file checks · quarantine you control · your installed software match
 
 This repository holds two separate tools:
 
-| | What it does | Changes your PC? |
+| | What it does | Changes your computer? |
 |---|---|---|
-| **[Desktop app](#desktop-app)** (`app/`) | Scans, watches for new threats, finds vulnerable software | Only when you confirm a quarantine |
-| **[Forensic tool](#forensic-tool)** (PowerShell) | One-off report: "was this PC hit by an infostealer?" | Never. Strictly read-only |
+| **[Desktop app](#desktop-app)** (`app/`), Windows and Linux | Scans, watches for new threats, finds vulnerable software | Only when you confirm a quarantine |
+| **[Forensic tool](#forensic-tool)** (PowerShell), Windows | One-off report: "was this PC hit by an infostealer?" | Never. Strictly read-only |
 
 # Desktop app
 
-Download the zip from [Releases](https://github.com/RSMN574/antiVirs/releases/latest), unzip it and start `antiVirs.exe`. There is nothing to install and no administrator rights are needed. The interface is in Traditional Chinese.
+Downloads are on the [Releases](https://github.com/RSMN574/antiVirs/releases/latest) page. The interface is in Traditional Chinese.
+
+- **Windows 10 / 11**: unzip and start `antiVirs.exe`. There is nothing to install and no administrator rights are needed.
+- **Debian, Ubuntu and relatives**: `sudo apt install ./antivirs_*_amd64.deb` (or `_arm64.deb`), then open antiVirs from the menu.
+- **Other Linux distributions**: unpack the `.tar.gz` and start `./antivirs`. See [Linux](#linux) for what differs.
 
 > The program is not code-signed, so Windows SmartScreen will warn about it. Compare the download with the published SHA-256, or [build it yourself](#build-the-app).
 
@@ -37,16 +42,48 @@ Download the zip from [Releases](https://github.com/RSMN574/antiVirs/releases/la
 - **Quarantine**: encrypted, restorable, and only after you confirm. Nothing is ever deleted automatically. Windows components and files signed by Microsoft are refused.
 - **Vulnerabilities**: compares your Windows build and installed programs with public vulnerability data. Known-exploited holes come first, then exploitation probability (EPSS), then severity (CVSS).
 
+This list describes Windows. [Linux](#linux) uses what that system offers instead.
+
+## Linux
+
+The same six pages, with these differences:
+
+- **Scan**: signatures, content rules for Linux malware and behaviour traits. If ClamAV is installed it can be used as well. Files that match an installed package are only checked against signatures and rules.
+- **Real-time monitoring**: Downloads, Desktop, temporary and autostart folders, newly started programs, and new entries in XDG autostart, systemd, cron and shell login scripts.
+- **Vulnerabilities**: installed packages are compared with the security data of **Debian and Ubuntu** themselves, so a fix that was backported to an older version counts as fixed. The app shows the update command and you run it. Kali is compared with Debian sid, as a rough guide. Fedora, RHEL, Arch and openSUSE are not supported yet, and the page says so.
+- **Privacy**: microphone and screen recording from PipeWire or PulseAudio, cameras from open devices. There is no reliable record of location use. Programs of other users are not visible.
+- **Quarantine**: files of installed packages and of the system are refused. Remove the package instead.
+- The app refuses to run as root. Checks that need it are in `sudo antivirs-cli`.
+- GNOME shows no tray icons by itself. The app asks before it goes on in the background there.
+
+## Command line
+
+`antivirs-cli` (Linux) or `antivirs-cli.exe` (Windows) does the same checks without a desktop. It only reports; it never moves or deletes a file.
+
+| Command | |
+|---|---|
+| `antivirs-cli update` | Download the vulnerability data and signatures |
+| `antivirs-cli vuln` | Known vulnerabilities in the installed software |
+| `antivirs-cli scan --quick`, `--full` or a path | Scan |
+| `antivirs-cli ssh [--days N]` | Which addresses logged in to this computer over SSH, successful and failed. Unknown addresses are marked |
+| `antivirs-cli ssh trust <address>` | Mark your own address or network as known (`forget` removes it, `known` lists them) |
+| `antivirs-cli status` | Protection status |
+
+Exit code 0 means nothing was found, 1 that something could not be checked, 2 that something needs attention. An address you do not know is not proof of a break-in: it may be your own phone or a new provider address. On Linux the SSH log usually needs `sudo`.
+
 ## What it cannot do
 
+The first points are about Windows; the rest applies to both.
+
 - **It does not replace Microsoft Defender. Keep Defender on.** Blocking a program *before* it runs needs a kernel driver signed by Microsoft. This app runs in user mode and reacts right after a file appears or a program starts.
+- On Linux too, files are checked right after they appear, not before they run, and the app has no kernel module.
 - **Vulnerability data is not virus signatures.** A CVE says which software has a hole. It does not identify malware, and a vulnerable program does not mean you were attacked.
 - **It cannot see what a program sent.** "Read documents and uploaded" means both happened within ten minutes. Cloud drives and backup tools do this all the time.
 - By default open files are checked about once a second, so a file that is read and closed at once can be missed. Upload totals from Windows arrive about once a minute. *Precise mode* records reads and uploads as they happen, but Windows only allows it to administrators, so you start it yourself. It can still miss a cached file that a program maps into memory instead of reading.
 - Camera and microphone use comes from the records Windows keeps. Malware with administrator rights could avoid or change them.
 - Without an abuse.ch key it has only a few built-in signatures and relies on traits, AMSI and Defender.
 - Only software it can recognise is checked for vulnerabilities. The app shows how many programs that is. Office click-to-run and Java are not version-matched.
-- A clean result is not proof that a PC is clean.
+- A clean result is not proof that a computer is clean.
 
 ## Where the data comes from
 
@@ -58,7 +95,8 @@ A GitHub Actions workflow is scheduled to rebuild the data every hour, but GitHu
 | [CVE.org](https://www.cve.org/) | New CVEs that NVD has not analysed yet |
 | [CISA KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) | Vulnerabilities known to be exploited |
 | [FIRST EPSS](https://www.first.org/epss/) | Probability of exploitation |
-| [MalwareBazaar](https://bazaar.abuse.ch/) (optional) | SHA-256 of recent malware. Needs your own free abuse.ch Auth-Key, stored encrypted on your PC |
+| [Ubuntu](https://ubuntu.com/security/oval) and [Debian](https://security-tracker.debian.org/) security data | Which package version fixes which vulnerability |
+| [MalwareBazaar](https://bazaar.abuse.ch/) (optional) | SHA-256 of recent malware. Needs your own free abuse.ch Auth-Key, stored on your PC: encrypted on Windows, in a file only you can read on Linux |
 
 This product uses data from the NVD API but is not endorsed or certified by the NVD.
 
@@ -75,7 +113,14 @@ dotnet test app\AntiVirs.slnx
 powershell -NoProfile -ExecutionPolicy Bypass -File .\app\publish.ps1
 ```
 
-The result is written to `dist\`. The data builder is `feed/build_feed.py` (Python standard library only).
+On Linux:
+
+```bash
+dotnet build app/tests/AntiVirs.Linux.Tests && bash app/tests/run-linux-tests.sh
+bash app/package-linux.sh x64     # or arm64
+```
+
+The results are written to `dist/`. The data builders are `feed/build_feed.py` and `feed/build_linux.py` (Python standard library only).
 
 ---
 
