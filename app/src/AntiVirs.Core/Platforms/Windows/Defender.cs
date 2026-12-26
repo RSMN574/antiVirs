@@ -6,14 +6,10 @@ using Microsoft.Win32;
 
 namespace AntiVirs.Core.Scanning;
 
-public sealed record DefenderStatus(bool Installed, bool? ProtectionHealthy, string SignatureVersion, DateTimeOffset? SignatureDate);
-
-public sealed record DefenderScan(bool Completed, IReadOnlyList<(string Path, string Threat)> Threats);
-
 /// <summary>Reads Defender's state and runs report-only scans. Never changes a setting or removes a file.</summary>
 public static partial class Defender
 {
-    public static DefenderStatus Status()
+    public static EngineStatus Status()
     {
         string version = "";
         DateTimeOffset? date = null;
@@ -46,7 +42,7 @@ public static partial class Defender
             .FirstOrDefault(File.Exists);
     }
 
-    public static async Task<DefenderScan> ScanAsync(string path, CancellationToken cancel)
+    public static async Task<EngineScan> ScanAsync(string path, CancellationToken cancel)
     {
         var tool = FindCommandLine();
         if (tool is null || !Authenticode.Check(tool).IsMicrosoft) return new(false, []);

@@ -1,13 +1,26 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <!-- Windows builds both, so a mistake in the Linux half shows up here too. -->
+    <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('Windows'))">net10.0-windows10.0.19041.0;net10.0</TargetFrameworks>
+    <TargetFrameworks Condition="!$([MSBuild]::IsOSPlatform('Windows'))">net10.0</TargetFrameworks>
     <RootNamespace>AntiVirs.Core</RootNamespace>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <OnWindows Condition="$(TargetFramework.Contains('windows'))">true</OnWindows>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="AntiVirs.Tests" />
+    <InternalsVisibleTo Include="AntiVirs.Linux.Tests" />
+    <EmbeddedResource Include="..\..\..\feed\catalog.json" LogicalName="catalog.json" />
+  </ItemGroup>
+  <!-- Both folders define the same types. Each target compiles one of them. -->
+  <ItemGroup Condition="'$(OnWindows)' == 'true'">
+    <Compile Remove="Platforms\Linux\**" />
     <!-- For DPAPI (ProtectedData), which ships with the desktop runtime. -->
     <FrameworkReference Include="Microsoft.WindowsDesktop.App" />
-    <InternalsVisibleTo Include="AntiVirs.Tests" />
     <EmbeddedResource Include="..\..\..\feed\rules.json" LogicalName="rules.json" />
-    <EmbeddedResource Include="..\..\..\feed\catalog.json" LogicalName="catalog.json" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(OnWindows)' != 'true'">
+    <Compile Remove="Platforms\Windows\**" />
+    <EmbeddedResource Include="..\..\..\feed\linux\rules.json" LogicalName="rules.json" />
   </ItemGroup>
 </Project>

@@ -63,11 +63,7 @@ public partial class ScanPage : UserControl
         {
             var summary = await session.RunAsync(mode, targets, cancel.Token);
             App.Services.FinishScan(summary);
-            var skipped = summary.Skipped.Values.Sum();
-            lastSummary = $"{AppServices.ModeName(mode)}{(summary.Cancelled ? "已停止" : "完成")}：看過 {summary.Seen:N0} 個檔案，檢查了其中 {summary.Checked:N0} 個程式、腳本與文件，花了 {summary.Duration:hh\\:mm\\:ss}。"
-                + (summary.Detections.Count == 0 ? "沒有發現已知的威脅。" : $"發現 {summary.Detections.Count} 個項目。")
-                + (skipped > 0 ? $"\n有 {skipped:N0} 個檔案沒有檢查：{string.Join("、", summary.Skipped.OrderByDescending(p => p.Value).Take(3).Select(p => $"{p.Key} {p.Value}"))}。" : "")
-                + (summary.DefenderNote.Length > 0 ? $"\n{summary.DefenderNote}。" : "");
+            lastSummary = Words.Of(summary);
         }
         catch (Exception e)
         {
@@ -91,7 +87,7 @@ public partial class ScanPage : UserControl
     {
         if (session?.Progress is not { } p) return;
         Bar.Visibility = CurrentFile.Visibility = StopButton.Visibility = Visibility.Visible;
-        ProgressText.Text = $"{p.Stage}：看過 {p.Seen:N0} 個檔案，檢查了 {p.Checked:N0} 個，發現 {p.Found} 個";
+        ProgressText.Text = Words.Of(p);
         CurrentFile.Text = p.Current;
     }
 
@@ -122,37 +118,14 @@ public partial class ScanPage : UserControl
         var archives = chosen.Any(d => d.InnerPath is not null) ? "\n\n壓縮檔會整個一起隔離。" : "";
         if (!Dialogs.Confirm($"檔案會加密後移到隔離區，無法再執行。之後可以從隔離區還原。\n\n{names}{archives}", $"隔離 {chosen.Count} 個檔案？")) return;
         IsEnabled = false;
-        var problems = new List<string>();
-        try
-        {
-            foreach (var detection in chosen)
-            {
-                var result = await Task.Run(() => App.Services.Quarantine.Add(detection));
-                if (result.Status == QuarantineStatus.InUse)
-                {
-                    await Task.Delay(700);                                  // perhaps another scanner was only passing by
-                    result = await Task.Run(() => App.Services.Quarantine.Add(detection));
-                }
-                if (result.Status == QuarantineStatus.InUse && OfferToStop(detection, result.Users!))
-                {
-                    if (await Task.Run(() => FileUsers.Stop(result.Users!))) result = await Task.Run(() => App.Services.Quarantine.Add(detection));
-                    else result = result with { Message = "無法結束使用這個檔案的程式。請重新開機後再試。" };
-                }
-                if (result.Status is QuarantineStatus.Done or QuarantineStatus.Missing)
-                {
-                    App.Services.Detections.Remove(detection);
-                    if (result.Status == QuarantineStatus.Done) App.Services.History.Add("quarantine", "已隔離：" + detection.Name, detection.Path);
-                }
-                else problems.Add($"{Path.GetFileName(detection.Path)}：{result.Message}");
-            }
-        }
+        IReadOnlyList<string> problems;
+        try { problems = await App.Services.QuarantineAsync(chosen, (detection, users) => Task.FromResult(OfferToStop(detection, users))); }
         finally { IsEnabled = true; }
         if (problems.Count > 0) Dialogs.Tell("下列檔案沒有隔離，仍在原本的位置：\n\n" + string.Join("\n\n", problems), "部分檔案無法隔離");
     }
 
     private static bool OfferToStop(Detection detection, IReadOnlyList<FileUser> users)
     {
-        if (users.Any(u => u.IsWindows)) return false;
         var list = string.Join("\n", users.Select(u => $"{u.Name}（PID {u.ProcessId}）"));
         return Dialogs.Confirm($"{Path.GetFileName(detection.Path)} 正在使用中：\n\n{list}\n\n要結束這些程式再隔離嗎？未儲存的內容會遺失。", "結束執行中的程式？");
     }
@@ -161,12 +134,7 @@ public partial class ScanPage : UserControl
     {
         var chosen = Chosen;
         if (!Dialogs.Confirm($"只有在你確定檔案來源可靠時才這樣做。\n\n{string.Join("\n", chosen.Take(8).Select(d => d.DisplayPath))}", $"信任 {chosen.Count} 個檔案？")) return;
-        foreach (var d in chosen)
-        {
-            App.Services.Allowed.Add(d.Sha256, Path.GetFileName(d.InnerPath ?? d.Path));
-            App.Services.History.Add("trust", "已信任檔案", d.DisplayPath);
-            App.Services.Detections.Remove(d);
-        }
+        foreach (var d in chosen) App.Services.Trust(d);
     }
 
     private void Ignore(object sender, RoutedEventArgs e) { foreach (var d in Chosen) App.Services.Detections.Remove(d); }

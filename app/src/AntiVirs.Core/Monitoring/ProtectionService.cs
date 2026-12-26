@@ -11,8 +11,8 @@ namespace AntiVirs.Core.Monitoring;
 /// </summary>
 public sealed class ProtectionService(FileScanner scanner, Settings settings, AppData data) : IDisposable
 {
-    private readonly ConcurrentDictionary<string, (long Size, DateTime Modified)> clean = new(StringComparer.OrdinalIgnoreCase);
-    private readonly ConcurrentDictionary<string, string> reported = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, (long Size, DateTime Modified)> clean = new(PathRules.Comparer);
+    private readonly ConcurrentDictionary<string, string> reported = new(PathRules.Comparer);
     private readonly Lock gate = new();
     private FileMonitor? files;
     private CancellationTokenSource? stop;
@@ -24,6 +24,8 @@ public sealed class ProtectionService(FileScanner scanner, Settings settings, Ap
     public bool Running { get { lock (gate) return stop is not null; } }
     public long Scanned => Interlocked.Read(ref scanned);
     public IReadOnlyList<string> Folders { get; private set; } = [];
+    /// <summary>Folders the system could not watch completely.</summary>
+    public IReadOnlyCollection<string> Incomplete { get { lock (gate) return files?.Incomplete ?? []; } }
 
     public void Start(IReadOnlyList<string>? folders = null)
     {
@@ -119,7 +121,7 @@ public sealed class ProtectionService(FileScanner scanner, Settings settings, Ap
                 {
                     if (!settings.WatchAutostart) continue;
                     if (entry.Program is { } program) CheckFile(program);
-                    AutostartAdded?.Invoke(entry, entry.Program is { } p ? Authenticode.Check(p) : SignatureInfo.Unknown);
+                    AutostartAdded?.Invoke(entry, entry.Program is { } p ? FileTrust.Check(p) : SignatureInfo.Unknown);
                 }
                 known = current;
             }

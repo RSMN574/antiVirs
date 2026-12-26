@@ -1,14 +1,16 @@
+using AntiVirs.Core.Storage;
+
 namespace AntiVirs.Core.Privacy;
 
 public enum PrivacyLevel { Notice, Warning }
 
 /// <param name="Files">Names of the documents that were read, newest first. Kept in memory only.</param>
 public sealed record UploadFinding(
-    string Program, string Name, string Signer, bool Trusted, int Documents, IReadOnlyList<string> Files, bool BrowserSecrets,
+    string Program, string Name, string Signer, bool Trusted, int Documents, IReadOnlyList<string> Files, bool Secrets,
     long Sent, PrivacyLevel Level, DateTimeOffset Time)
 {
-    public string Title => BrowserSecrets
-        ? $"{Name} 讀取了瀏覽器的密碼或 Cookie 檔案"
+    public string Title => Secrets
+        ? $"{Name} 讀取了{DocumentRules.SecretNames}"
         : $"{Name} 讀取 {Documents} 份文件，同期間上傳 {Size(Sent)}";
 
     private static string Size(long bytes) => bytes >= 1 << 20 ? $"{bytes / 1048576.0:0.0} MB" : $"{Math.Max(1, bytes / 1024)} KB";
@@ -28,13 +30,13 @@ public sealed class UploadAnalysis(Func<string, ProgramTrust> trustOf)
 
     private sealed class Activity
     {
-        public readonly Dictionary<string, DateTimeOffset> Documents = new(StringComparer.OrdinalIgnoreCase);
+        public readonly Dictionary<string, DateTimeOffset> Documents = new(PathRules.Comparer);
         public readonly List<(DateTimeOffset Time, long Bytes)> Sent = [];
         public DateTimeOffset? Secrets;
         public UploadFinding? Reported;
     }
 
-    private readonly Dictionary<string, Activity> programs = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, Activity> programs = new(PathRules.Comparer);
     private readonly Lock gate = new();
 
     public void Read(string program, string file, DateTimeOffset now)
@@ -44,7 +46,7 @@ public sealed class UploadAnalysis(Func<string, ProgramTrust> trustOf)
         lock (gate)
         {
             var activity = Get(program);
-            if (interest == FileInterest.BrowserSecret) activity.Secrets = now;
+            if (interest == FileInterest.Secret) activity.Secrets = now;
             else if (activity.Documents.Count < 5000 || activity.Documents.ContainsKey(file)) activity.Documents[file] = now;
         }
     }
@@ -92,7 +94,7 @@ public sealed class UploadAnalysis(Func<string, ProgramTrust> trustOf)
                 if (level is null) continue;
                 var finding = new UploadFinding(program, trust.Name, trust.Signer, trust.Trusted, activity.Documents.Count,
                     [.. activity.Documents.OrderByDescending(d => d.Value).Take(50).Select(d => d.Key)], activity.Secrets is not null, bytes, level.Value, now);
-                if (activity.Reported is { } before && before.Level >= finding.Level && before.BrowserSecrets == finding.BrowserSecrets
+                if (activity.Reported is { } before && before.Level >= finding.Level && before.Secrets == finding.Secrets
                     && finding.Documents <= before.Documents && finding.Sent < before.Sent * 2) continue;
                 activity.Reported = finding;
                 findings.Add(finding);

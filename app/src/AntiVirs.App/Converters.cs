@@ -26,23 +26,13 @@ public sealed class SeverityBrushConverter : IValueConverter
     public object ConvertBack(object? value, Type target, object? parameter, CultureInfo culture) => throw new NotSupportedException();
 }
 
-/// <summary>Values to the words shown in the UI.</summary>
+/// <summary>Values to the words shown in the UI, and sensors to their icon.</summary>
 public sealed class TextConverter : IValueConverter
 {
-    public object Convert(object? value, Type target, object? parameter, CultureInfo culture) => (value, parameter) switch
+    public object Convert(object? value, Type target, object? parameter, CultureInfo culture) => value switch
     {
-        (Verdict v, _) => v == Verdict.Malicious ? "惡意" : "可疑",
-        (Priority p, _) => p switch { Priority.Exploited => "已遭利用", Priority.High => "高風險", Priority.Medium => "中風險", _ => "低風險" },
-        (PrivacyLevel level, _) => level == PrivacyLevel.Warning ? "請確認" : "一般",
-        (UploadFinding f, "files") => (f.Trusted ? $"簽署者：{f.Signer}" : "沒有有效的數位簽章")
-            + (f.Files.Count == 0 ? "" : "\n" + string.Join("、", f.Files.Take(6).Select(System.IO.Path.GetFileName)) + (f.Documents > 6 ? $"，以及另外 {f.Documents - 6} 份" : "")),
-        (IEnumerable<string> lines, _) => string.Join("\n", lines.Select(l => "• " + l)),
-        (DateTimeOffset time, _) => time.ToLocalTime().ToString("yyyy-MM-dd HH:mm"),
-        (long size, "size") => size switch { >= 1 << 30 => $"{size / 1073741824.0:0.0} GB", >= 1 << 20 => $"{size / 1048576.0:0.0} MB", >= 1024 => $"{size / 1024.0:0} KB", _ => $"{size} 位元組" },
-        (double score, "cvss") => $"CVSS {score:0.0}",
-        (double epss, "epss") => $"利用機率 {epss:P1}",
-        (null, "cvss") => "CVSS 未評分",
-        _ => value?.ToString() ?? "",
+        Sensor.Camera => "\uE722", Sensor.Microphone => "\uE720", Sensor.Location => "\uE707", Sensor.Screen => "\uE7F4", Sensor => "\uE77B",
+        _ => Words.For(value, parameter as string),
     };
 
     public object ConvertBack(object? value, Type target, object? parameter, CultureInfo culture) => throw new NotSupportedException();

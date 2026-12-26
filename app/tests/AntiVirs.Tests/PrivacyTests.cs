@@ -60,10 +60,10 @@ public sealed class DocumentRuleTests
     [InlineData(@"D:\tools\x.exe", @"D:\code\node_modules\p\license.txt", FileInterest.None)]
     [InlineData(@"D:\tools\x.exe", @"C:\Users\a\AppData\Local\app\log.txt", FileInterest.None)]
     [InlineData(@"D:\tools\x.exe", @"C:\Users\a\Videos\film.mp4", FileInterest.None)]
-    [InlineData(@"D:\tools\x.exe", @"C:\Users\a\AppData\Local\Google\Chrome\User Data\Default\Login Data", FileInterest.BrowserSecret)]
-    [InlineData(@"D:\tools\x.exe", @"C:\Users\a\AppData\Roaming\Mozilla\Firefox\Profiles\p\key4.db", FileInterest.BrowserSecret)]
+    [InlineData(@"D:\tools\x.exe", @"C:\Users\a\AppData\Local\Google\Chrome\User Data\Default\Login Data", FileInterest.Secret)]
+    [InlineData(@"D:\tools\x.exe", @"C:\Users\a\AppData\Roaming\Mozilla\Firefox\Profiles\p\key4.db", FileInterest.Secret)]
     [InlineData(@"C:\p\chrome.exe", @"C:\Users\a\AppData\Local\Google\Chrome\User Data\Default\Login Data", FileInterest.None)]
-    [InlineData(@"C:\p\chrome.exe", @"C:\Users\a\AppData\Local\Microsoft\Edge\User Data\Default\Network\Cookies", FileInterest.BrowserSecret)]
+    [InlineData(@"C:\p\chrome.exe", @"C:\Users\a\AppData\Local\Microsoft\Edge\User Data\Default\Network\Cookies", FileInterest.Secret)]
     [InlineData(@"C:\p\chat.exe", @"C:\Users\a\AppData\Roaming\chat\Cookies", FileInterest.None)]
     public void FilesAreClassifiedByPath(string program, string file, FileInterest expected) =>
         Assert.Equal(expected, DocumentRules.Classify(program, file));
@@ -111,7 +111,7 @@ public sealed class UploadAnalysisTests
     {
         analysis.Read(@"D:\odd.exe", @"C:\Users\a\AppData\Local\Google\Chrome\User Data\Default\Login Data", T0);
         var finding = Assert.Single(analysis.Evaluate(T0));
-        Assert.True(finding is { BrowserSecrets: true, Level: PrivacyLevel.Warning });
+        Assert.True(finding is { Secrets: true, Level: PrivacyLevel.Warning });
     }
 
     [Fact]

@@ -1,8 +1,8 @@
 namespace AntiVirs.Core.Scanning;
 
-public enum FileKind { Other, Pe, Script, Shortcut, Document, Archive, Package }
+public enum FileKind { Other, Pe, Script, Shortcut, Document, Archive, Package, Elf, Launcher }
 
-public static class FileKinds
+public static partial class FileKinds
 {
     private static readonly Dictionary<string, FileKind> ByExtension = Build();
 
@@ -14,6 +14,9 @@ public static class FileKinds
         { "", ".tmp", ".node", ".pyd", ".mui", ".ax", ".drv", ".efi", ".tlb", ".winmd", ".bin", ".dat", ".bak", ".old", ".new",
           ".rll", ".xll", ".api", ".8bf", ".aex", ".vst3", ".flt", ".plugin", ".addon", ".addin", ".ime", ".acm", ".tsp", ".wll", ".lib", ".so" };
 
+    /// <summary>Kinds that only matter on this system.</summary>
+    static partial void AddNative(Action<FileKind, string> add);
+
     private static Dictionary<string, FileKind> Build()
     {
         var map = new Dictionary<string, FileKind>(StringComparer.OrdinalIgnoreCase);
@@ -24,6 +27,7 @@ public static class FileKinds
         Add(FileKind.Document, ".doc .docm .docx .dot .dotm .xls .xlsm .xlsx .xlam .xlsb .ppt .pptm .pptx .rtf .pdf .one .chm");
         Add(FileKind.Archive, ".zip .jar .nupkg .appx .msix .crx .vsix");
         Add(FileKind.Package, ".msi .msp .iso .img .vhd .vhdx .rar .7z .cab .gz .xz");
+        AddNative(Add);
         return map;
     }
 
@@ -33,7 +37,7 @@ public static class FileKinds
     {
         if (LooksLikePe(head)) return FileKind.Pe;
         var kind = FromName(name);
-        return kind == FileKind.Pe ? FileKind.Other : kind;   // named .exe but not a program
+        return DetectNative(head, kind == FileKind.Pe ? FileKind.Other : kind);     // named .exe but not a program
     }
 
     public static bool LooksLikePe(ReadOnlySpan<byte> head) => head.Length >= 64 && head[0] == 'M' && head[1] == 'Z';

@@ -1,17 +1,7 @@
-using System.Diagnostics;
 using AntiVirs.Core.Scanning;
 using Microsoft.Win32;
 
 namespace AntiVirs.Core.Privacy;
-
-public enum Sensor { Camera, Microphone, Location, Screen, Contacts }
-
-/// <param name="App">Full path of a desktop program, or the package family name of a Store app.</param>
-public sealed record SensorUse(Sensor Sensor, string App, bool Packaged, DateTimeOffset Started, DateTimeOffset? Stopped)
-{
-    public bool InUse => Stopped is null;
-    public string Key => $"{Sensor}|{App}";
-}
 
 /// <summary>
 /// Reads the usage times Windows keeps for camera, microphone, location, screen capture and contacts.
@@ -26,6 +16,10 @@ public static class SensorUsage
         ("webcam", Sensor.Camera), ("microphone", Sensor.Microphone), ("location", Sensor.Location),
         ("graphicsCaptureProgrammatic", Sensor.Screen), ("graphicsCaptureWithoutBorder", Sensor.Screen), ("contacts", Sensor.Contacts),
     ];
+
+    /// <summary>Whether the system can tell at all. Windows always keeps these records.</summary>
+    public static bool Available => true;
+    public const string Covered = "相機、麥克風、位置與螢幕擷取";
 
     /// <summary>The last use by every app, newest first.</summary>
     public static IReadOnlyList<SensorUse> Read()
@@ -80,31 +74,5 @@ public static class SensorUsage
                 stop is null or 0 ? null : DateTimeOffset.FromFileTime(stop.Value));
         }
         catch (ArgumentOutOfRangeException) { return null; }
-    }
-}
-
-/// <summary>Names people recognise, and whether the program is signed.</summary>
-public static class ProgramNames
-{
-    public static string Of(string program)
-    {
-        try
-        {
-            var info = FileVersionInfo.GetVersionInfo(program);
-            if (!string.IsNullOrWhiteSpace(info.FileDescription)) return info.FileDescription.Trim();
-        }
-        catch (Exception e) when (e is IOException or ArgumentException) { }
-        return Path.GetFileName(program);
-    }
-
-    public static string OfPackage(string family)
-    {
-        try
-        {
-            var package = new Windows.Management.Deployment.PackageManager().FindPackagesForUser("", family).FirstOrDefault();
-            if (package is { DisplayName.Length: > 0 }) return package.DisplayName;
-        }
-        catch (Exception e) when (e is System.Runtime.InteropServices.COMException or UnauthorizedAccessException or ArgumentException) { }
-        return family.Split('_')[0];
     }
 }

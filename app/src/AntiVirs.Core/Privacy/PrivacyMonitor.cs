@@ -16,7 +16,7 @@ public sealed class PrivacyMonitor(Settings settings, AppData data) : IDisposabl
 {
     /// <summary>A program that is slow to look at waits this many times as long until the next look.</summary>
     private const int CostFactor = 50;
-    private readonly ConcurrentDictionary<string, (DateTime Modified, ProgramTrust Trust)> trust = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, (DateTime Modified, ProgramTrust Trust)> trust = new(PathRules.Comparer);
     private readonly ConcurrentDictionary<int, string?> processes = new();
     private readonly HashSet<int> stuck = [];
     private readonly Lock gate = new();
@@ -67,8 +67,8 @@ public sealed class PrivacyMonitor(Settings settings, AppData data) : IDisposabl
         try { modified = File.GetLastWriteTimeUtc(program); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { modified = default; }
         if (trust.TryGetValue(program, out var known) && known.Modified == modified) return known.Trust;
-        var signature = Authenticode.Check(program);
-        var result = new ProgramTrust(ProgramNames.Of(program), signature.IsValid ? signature.Signer : "", signature.IsValid);
+        var signature = FileTrust.Check(program);
+        var result = new ProgramTrust(ProgramNames.Of(program), signature.IsTrusted ? signature.Signer : "", signature.IsTrusted);
         trust[program] = (modified, result);
         return result;
     }
@@ -81,7 +81,7 @@ public sealed class PrivacyMonitor(Settings settings, AppData data) : IDisposabl
         // Everything Windows remembers from before is listed in the app, but is not news.
         var known = AppData.Load<HashSet<string>>(KnownFile);
         var first = known is null;
-        known = new(known ?? [], StringComparer.OrdinalIgnoreCase);
+        known = new(known ?? [], PathRules.Comparer);
         IReadOnlyList<SensorUse> before = [];
         while (true)
         {
@@ -110,7 +110,7 @@ public sealed class PrivacyMonitor(Settings settings, AppData data) : IDisposabl
     /// <summary>Uses that began since the last look. The first look only reports what is in use right now.</summary>
     internal static IEnumerable<SensorUse> Started(IReadOnlyList<SensorUse> before, IReadOnlyList<SensorUse> now, bool baseline)
     {
-        var last = before.ToDictionary(u => u.Key, StringComparer.OrdinalIgnoreCase);
+        var last = before.ToDictionary(u => u.Key, PathRules.Comparer);
         return now.Where(u => baseline ? u.InUse : !last.TryGetValue(u.Key, out var old) || u.Started > old.Started);
     }
 
@@ -133,13 +133,13 @@ public sealed class PrivacyMonitor(Settings settings, AppData data) : IDisposabl
                         await Sample(analysis, schedule, cancel);
                         if (DateTime.UtcNow >= nextCount)
                         {
-                            nextCount = DateTime.UtcNow.AddSeconds(10);
+                            nextCount = DateTime.UtcNow.Add(UploadCounter.Interval);
                             try { foreach (var (program, bytes) in await counter.NextAsync()) analysis.Sent(program, bytes, DateTimeOffset.Now); }
                             catch (Exception e) when (e is System.Runtime.InteropServices.COMException or UnauthorizedAccessException) { data.Log("upload counter: " + e.Message); nextCount = DateTime.UtcNow.AddMinutes(10); }
                         }
                     }
                     foreach (var finding in analysis.Evaluate(DateTimeOffset.Now))
-                        if (!settings.TrustedUploaders.Contains(finding.Program, StringComparer.OrdinalIgnoreCase)) UploadFound?.Invoke(finding);
+                        if (!settings.TrustedUploaders.Contains(finding.Program, PathRules.Comparer)) UploadFound?.Invoke(finding);
                     Forget();
                 }
                 else { trace?.Dispose(); trace = null; }
@@ -157,8 +157,8 @@ public sealed class PrivacyMonitor(Settings settings, AppData data) : IDisposabl
     /// Null for this app and for programs of Windows itself, except the ones that run scripts.
     /// </summary>
     private string? Program(int id) => processes.GetOrAdd(id, static i =>
-        i > 4 && i != Environment.ProcessId && ScanTargets.ProcessPath(i) is { } program
-        && (!PathRules.IsWindowsPath(program) || DocumentRules.IsScriptHost(program)) ? program : null);
+        i > (OperatingSystem.IsWindows() ? 4 : 1) && i != Environment.ProcessId && ScanTargets.ProcessPath(i) is { } program
+        && (!PathRules.IsSystemPath(program) || DocumentRules.IsScriptHost(program)) ? program : null);
 
     private void Forget()
     {

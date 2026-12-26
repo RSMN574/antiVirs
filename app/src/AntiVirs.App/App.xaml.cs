@@ -44,7 +44,7 @@ public partial class App : Application
             args.Handled = true;
         };
 
-        Services = new AppServices();
+        Services = new AppServices(action => Dispatcher.BeginInvoke(action));
         CreateTray();
         Services.Notify += (title, text, page) =>
         {

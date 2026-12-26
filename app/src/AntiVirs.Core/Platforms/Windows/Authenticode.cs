@@ -5,15 +5,6 @@ using Microsoft.Win32.SafeHandles;
 
 namespace AntiVirs.Core.Scanning;
 
-public enum SignatureState { Unknown, Unsigned, Valid, Invalid, Untrusted }
-
-public sealed record SignatureInfo(SignatureState State, string Signer, string Organization = "")
-{
-    public static readonly SignatureInfo Unknown = new(SignatureState.Unknown, "");
-    public bool IsValid => State == SignatureState.Valid;
-    public bool IsMicrosoft => IsValid && Organization == "Microsoft Corporation";
-}
-
 /// <summary>Embedded and catalog signatures through WinVerifyTrust. Never goes online.</summary>
 public static unsafe partial class Authenticode
 {

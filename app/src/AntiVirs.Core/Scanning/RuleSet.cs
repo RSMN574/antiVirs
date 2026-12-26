@@ -55,7 +55,7 @@ public sealed class RuleSet
 
     public IEnumerable<Match> Test(FileKind kind, string text)
     {
-        var type = kind switch { FileKind.Pe => "pe", FileKind.Script => "script", FileKind.Shortcut => "shortcut", _ => "other" };
+        var type = kind switch { FileKind.Pe => "pe", FileKind.Script => "script", FileKind.Shortcut => "shortcut", FileKind.Elf => "elf", FileKind.Launcher => "launcher", _ => "other" };
         foreach (var rule in rules)
         {
             if (rule.Types.Contains(type) && rule.Groups.All(g => Reaches(g, text)))

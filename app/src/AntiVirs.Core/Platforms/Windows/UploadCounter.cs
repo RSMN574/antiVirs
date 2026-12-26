@@ -8,6 +8,9 @@ namespace AntiVirs.Core.Privacy;
 /// </summary>
 public sealed class UploadCounter
 {
+    /// <summary>How often it is worth asking.</summary>
+    public static readonly TimeSpan Interval = TimeSpan.FromSeconds(10);
+
     private static readonly NetworkUsageStates Any = new() { Roaming = TriStates.DoNotCare, Shared = TriStates.DoNotCare };
     private DateTimeOffset start = DateTimeOffset.Now;
     private Dictionary<string, long>? last;

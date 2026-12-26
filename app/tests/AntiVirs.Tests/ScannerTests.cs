@@ -134,7 +134,7 @@ public sealed class ScannerTests : IDisposable
     [InlineData(@"C:\Windows\System32\..\Temp\x.exe", false)]
     [InlineData(@"C:\WindowsFake\x.exe", false)]
     public void WindowsTempIsNotPartOfWindows(string path, bool expected) =>
-        Assert.Equal(expected, Core.Storage.PathRules.IsWindowsPath(path.Replace(@"C:\Windows", Environment.GetFolderPath(Environment.SpecialFolder.Windows))));
+        Assert.Equal(expected, Core.Storage.PathRules.IsSystemPath(path.Replace(@"C:\Windows", Environment.GetFolderPath(Environment.SpecialFolder.Windows))));
 
     [Fact]
     public void WindowsFilesHaveValidCatalogSignatures()

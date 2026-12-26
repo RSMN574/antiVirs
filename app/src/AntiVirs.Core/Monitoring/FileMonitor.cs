@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using AntiVirs.Core.Scanning;
+using AntiVirs.Core.Storage;
 
 namespace AntiVirs.Core.Monitoring;
 
@@ -12,7 +13,7 @@ public sealed class FileMonitor : IDisposable
 
     private sealed record Pending(DateTime Due, DateTime First);
 
-    private readonly ConcurrentDictionary<string, Pending> pending = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, Pending> pending = new(PathRules.Comparer);
     private readonly List<FileSystemWatcher> watchers = [];
     private readonly CancellationTokenSource stop = new();
     private readonly Action<string> ready;
@@ -23,7 +24,7 @@ public sealed class FileMonitor : IDisposable
     {
         this.ready = ready;
         this.log = log;
-        foreach (var folder in folders.Distinct(StringComparer.OrdinalIgnoreCase))
+        foreach (var folder in folders.Distinct(PathRules.Comparer))
         {
             try
             {
@@ -40,12 +41,21 @@ public sealed class FileMonitor : IDisposable
                 watcher.EnableRaisingEvents = true;
                 watchers.Add(watcher);
             }
-            catch (Exception e) when (e is ArgumentException or IOException) { log($"cannot watch {folder}: {e.Message}"); }
+            catch (Exception e) when (e is ArgumentException or IOException)
+            {
+                log($"cannot watch {folder}: {e.Message}");
+                if (SafeFile.IsWatchLimit(e)) Limited(folder);
+            }
         }
         loop = Task.Run(Run);
     }
 
     public int FolderCount => watchers.Count;
+
+    /// <summary>Folders that are not, or only partly, watched because the system has no watches left.</summary>
+    public IReadOnlyCollection<string> Incomplete => (IReadOnlyCollection<string>)incomplete.Keys;
+    private readonly ConcurrentDictionary<string, bool> incomplete = new(PathRules.Comparer);
+    private void Limited(string folder) => incomplete[folder] = true;
 
     private void Enqueue(string path)
     {
@@ -58,6 +68,7 @@ public sealed class FileMonitor : IDisposable
     private void Recover(FileSystemWatcher watcher, Exception error)
     {
         log($"watcher {watcher.Path}: {error.Message}");
+        if (SafeFile.IsWatchLimit(error)) { Limited(watcher.Path); return; }     // starting again would only fail again
         Task.Run(() =>
         {
             try
@@ -66,7 +77,7 @@ public sealed class FileMonitor : IDisposable
                 watcher.EnableRaisingEvents = true;
                 var since = DateTime.UtcNow.AddMinutes(-2);
                 foreach (var path in ScanSession.Walk(watcher.Path, stop.Token))
-                    if (FileKinds.FromName(path) != FileKind.Other && File.GetLastWriteTimeUtc(path) > since) Enqueue(path);
+                    if (FileKinds.MayMatter(path) && File.GetLastWriteTimeUtc(path) > since) Enqueue(path);
             }
             catch (Exception e) when (e is IOException or ObjectDisposedException or OperationCanceledException or UnauthorizedAccessException) { }
         });
@@ -83,7 +94,7 @@ public sealed class FileMonitor : IDisposable
                 foreach (var (path, item) in pending)
                 {
                     if (item.Due > now) continue;
-                    if (IsBeingWritten(path) && now - item.First < GiveUp)
+                    if (SafeFile.IsBeingWritten(path) && now - item.First < GiveUp)
                     {
                         pending.TryUpdate(path, item with { Due = now + TimeSpan.FromSeconds(2) }, item);
                         continue;
@@ -95,17 +106,6 @@ public sealed class FileMonitor : IDisposable
             }
         }
         catch (OperationCanceledException) { }
-    }
-
-    private static bool IsBeingWritten(string path)
-    {
-        try
-        {
-            using var _ = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
-            return false;
-        }
-        catch (IOException e) { return (e.HResult & 0xFFFF) is 32 or 33; }
-        catch (UnauthorizedAccessException) { return false; }
     }
 
     public void Dispose()
