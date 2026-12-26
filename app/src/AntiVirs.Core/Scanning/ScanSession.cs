@@ -11,13 +11,13 @@ public sealed record ScanProgress(string Stage, long Seen, long Checked, int Ski
 
 public sealed record ScanSummary(
     ScanMode Mode, DateTimeOffset Started, TimeSpan Duration, long Seen, long Checked,
-    IReadOnlyList<Detection> Detections, IReadOnlyDictionary<string, int> Skipped, bool Cancelled, string DefenderNote);
+    IReadOnlyList<Detection> Detections, IReadOnlyDictionary<string, int> Skipped, bool Cancelled, string EngineNote);
 
 /// <summary>Walks folders and scans the files in parallel.</summary>
 public sealed class ScanSession(FileScanner scanner, Settings settings)
 {
     private readonly ConcurrentDictionary<string, int> skipped = new();
-    private readonly ConcurrentDictionary<string, Detection> found = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, Detection> found = new(PathRules.Comparer);
     private long seen, examined;
     private int skippedCount;
     private string current = "", stage = "掃描檔案";
@@ -55,10 +55,10 @@ public sealed class ScanSession(FileScanner scanner, Settings settings)
                 current = path;
                 Count(scanner.Scan(path, cancel));
             });
-            if (settings.UseDefender && mode != ScanMode.Full)
+            if (settings.UseDefender && ExternalEngine.Available && mode != ScanMode.Full)
             {
-                stage = "Microsoft Defender 掃描";
-                note = await RunDefender([.. folders, .. mode == ScanMode.Custom ? files : []], cancel);
+                stage = $"{ExternalEngine.Name} 掃描";
+                note = await RunEngine([.. folders, .. mode == ScanMode.Custom ? files : []], cancel);
             }
         }
         catch (OperationCanceledException) { cancelled = true; }
@@ -86,21 +86,21 @@ public sealed class ScanSession(FileScanner scanner, Settings settings)
         if (found.TryAdd(detection.Path, detection)) Detected?.Invoke(detection);
     }
 
-    private async Task<string> RunDefender(IReadOnlyList<string> targets, CancellationToken cancel)
+    private async Task<string> RunEngine(IReadOnlyList<string> targets, CancellationToken cancel)
     {
         var failures = 0;
         foreach (var target in targets)
         {
             current = target;
-            var result = await Defender.ScanAsync(target, cancel);
+            var result = await ExternalEngine.ScanAsync(target, cancel);
             if (!result.Completed) failures++;
             foreach (var (path, threat) in result.Threats)
             {
                 if (settings.IsExcluded(path)) continue;
-                Report(new Detection(path, null, "", 0, Verdict.Malicious, threat, "Microsoft Defender", 100, [$"Defender 偵測到 {threat}"], ""));
+                Report(new Detection(path, null, "", 0, Verdict.Malicious, threat, ExternalEngine.Name, 100, [$"{ExternalEngine.ShortName} 偵測到 {threat}"], ""));
             }
         }
-        return failures == 0 ? "Defender 掃描已完成" : $"Defender 有 {failures} 個位置未能完成掃描";
+        return failures == 0 ? $"{ExternalEngine.ShortName} 掃描已完成" : $"{ExternalEngine.ShortName} 有 {failures} 個位置未能完成掃描";
     }
 
     /// <summary>All files below a folder. Skips links and anything that cannot be opened.</summary>
@@ -109,12 +109,11 @@ public sealed class ScanSession(FileScanner scanner, Settings settings)
         var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = 0 };
         return new FileSystemEnumerable<string>(root, (ref FileSystemEntry e) => e.ToFullPath(), options)
         {
-            ShouldIncludePredicate = (ref FileSystemEntry e) => !e.IsDirectory,
+            ShouldIncludePredicate = (ref FileSystemEntry e) => !e.IsDirectory && ScanTargets.Include(ref e),
             ShouldRecursePredicate = (ref FileSystemEntry e) =>
             {
                 cancel.ThrowIfCancellationRequested();
-                // OneDrive folders are reparse points too, but only real links have a target.
-                return (e.Attributes & FileAttributes.ReparsePoint) == 0 || e.ToFileSystemInfo().LinkTarget is null;
+                return ScanTargets.Enter(ref e);
             },
         };
     }

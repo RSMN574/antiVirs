@@ -6,4 +6,4 @@ If you find a way the desktop app could **lose or change a file without confirma
 
 ## If you think your machine is infected
 
-This repository cannot provide incident response. Use the report as a starting point, change passwords **from a different clean device**, revoke API tokens and sessions, and consider a full Windows reinstall.
+This repository cannot provide incident response. Use the report as a starting point, change passwords **from a different clean device**, revoke API tokens and sessions, and consider a full reinstall of the system.

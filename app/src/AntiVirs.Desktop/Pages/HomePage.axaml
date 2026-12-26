@@ -1,0 +1,50 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:s="using:AntiVirs.Core.Services" xmlns:c="using:AntiVirs.Core.Storage"
+             x:Class="AntiVirs.Desktop.Pages.HomePage">
+    <ScrollViewer>
+        <StackPanel Margin="28,24,28,28" MaxWidth="860">
+            <DockPanel>
+                <Border Name="Mark" DockPanel.Dock="Left" Width="6" CornerRadius="3" Margin="0,6,18,4" />
+                <StackPanel>
+                    <TextBlock Name="Headline" Classes="title" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                    <TextBlock Name="Detail" Classes="muted" Margin="0,6,0,14" />
+                    <WrapPanel>
+                        <Button Name="Primary" Classes="accent" Click="PrimaryClick" Margin="0,0,8,0" />
+                        <Button Name="ScanButton" Content="快速掃描" Click="QuickScan" Margin="0,0,8,0" />
+                        <Button Name="UpdateButton" Click="UpdateNow" />
+                    </WrapPanel>
+                </StackPanel>
+            </DockPanel>
+
+            <TextBlock Text="防護狀態" Classes="section" />
+            <Border Classes="panel" Padding="16,4">
+                <ItemsControl Name="Rows" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="s:StatusLine">
+                            <Grid Margin="0,10" ColumnDefinitions="18,150,*">
+                                <Ellipse Width="8" Height="8" Fill="{Binding Tone, Converter={StaticResource SeverityBrush}}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,7,0,0" />
+                                <TextBlock Grid.Column="1" Text="{Binding Name}" />
+                                <TextBlock Grid.Column="2" Text="{Binding Value}" Classes="muted" />
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Border>
+
+            <TextBlock Text="最近的活動" Classes="section" />
+            <ItemsControl Name="Activity" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="c:HistoryEntry">
+                        <Grid Margin="0,5" ColumnDefinitions="136,*">
+                            <TextBlock Text="{Binding Time, Converter={StaticResource Text}}" Classes="muted" />
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
+                                <TextBlock Text="{Binding Detail}" Classes="muted small" />
+                            </StackPanel>
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Name="NoActivity" Text="還沒有紀錄。先做一次快速掃描，看看目前的狀況。" Classes="muted" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

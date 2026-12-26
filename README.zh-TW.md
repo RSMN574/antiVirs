@@ -2,15 +2,16 @@
 
 # 🛡️ antiVirs
 
-**開放原始碼的 Windows 防毒輔助程式與資訊竊取程式鑑識工具**
+**開放原始碼的 Windows 與 Linux 防毒輔助程式，以及 Windows 資訊竊取程式鑑識工具**
 
-即時檢查新檔案 · 由你決定的隔離區 · 每小時更新漏洞資料，找出電腦裡該更新的軟體
+即時檢查新檔案 · 由你決定的隔離區 · 持續更新漏洞資料，找出電腦裡該更新的軟體
 
 [![CI](https://github.com/RSMN574/antiVirs/actions/workflows/ci.yml/badge.svg)](https://github.com/RSMN574/antiVirs/actions/workflows/ci.yml)
 [![漏洞資料](https://github.com/RSMN574/antiVirs/actions/workflows/feed.yml/badge.svg)](https://github.com/RSMN574/antiVirs/actions/workflows/feed.yml)
 [![Release](https://img.shields.io/github/v/release/RSMN574/antiVirs)](https://github.com/RSMN574/antiVirs/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 ![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?logo=windows&logoColor=white)
+![Linux](https://img.shields.io/badge/Linux-x64%20%7C%20arm64-FCC624?logo=linux&logoColor=black)
 
 [English](README.md) | **繁體中文**
 
@@ -22,12 +23,16 @@
 
 | | 做什麼 | 會更動電腦嗎？ |
 |---|---|---|
-| **[桌面程式](#桌面程式)**（`app/`） | 掃描、監控新威脅、找出有漏洞的軟體 | 只有在你確認隔離時 |
-| **[鑑識工具](#鑑識工具)**（PowerShell） | 產生一次性報告：「這台電腦是不是被資訊竊取程式入侵了？」 | 不會，全程唯讀 |
+| **[桌面程式](#桌面程式)**（`app/`），Windows 與 Linux | 掃描、監控新威脅、找出有漏洞的軟體 | 只有在你確認隔離時 |
+| **[鑑識工具](#鑑識工具)**（PowerShell），Windows | 產生一次性報告：「這台電腦是不是被資訊竊取程式入侵了？」 | 不會，全程唯讀 |
 
 # 桌面程式
 
-到 [Releases](https://github.com/RSMN574/antiVirs/releases/latest) 下載壓縮檔，解壓縮後執行 `antiVirs.exe`。不需要安裝，也不需要系統管理員權限。
+到 [Releases](https://github.com/RSMN574/antiVirs/releases/latest) 下載：
+
+- **Windows 10 / 11**：解壓縮後執行 `antiVirs.exe`。不需要安裝，也不需要系統管理員權限。
+- **Debian、Ubuntu 與衍生版**：`sudo apt install ./antivirs_*_amd64.deb`（ARM 電腦用 `_arm64.deb`），再從選單開啟 antiVirs。
+- **其他 Linux 發行版**：解開 `.tar.gz`，執行 `./antivirs`。與 Windows 版的差異見 [Linux 版](#linux-版)。
 
 > 程式沒有程式碼簽章，所以 Windows SmartScreen 會跳出警告。你可以比對發佈頁上的 SHA-256，或[自己編譯](#編譯桌面程式)。
 
@@ -37,9 +42,41 @@
 - **隔離區**：檔案加密保存，可以還原，而且一定要你確認才會執行。程式不會自動刪除任何東西，也會拒絕隔離 Windows 元件和有 Microsoft 簽章的檔案。
 - **漏洞**：拿 Windows 版本和已安裝的軟體比對公開漏洞資料。已遭利用的排最前面，再依利用機率（EPSS）和嚴重程度（CVSS）排序。
 
+以上說明以 Windows 為準，[Linux 版](#linux-版)使用該系統提供的功能。
+
+## Linux 版
+
+同樣有六個頁面，差異如下：
+
+- **掃描**：特徵碼、Linux 惡意程式的內容規則、行為特徵。有安裝 ClamAV 時可以一起使用。內容與已安裝套件相同的檔案，只比對特徵碼和規則。
+- **即時監控**：下載、桌面、暫存與自動啟動資料夾、剛啟動的程式，以及 XDG 自動啟動、systemd、cron 和登入腳本新增的項目。
+- **漏洞**：用 **Debian 和 Ubuntu** 自己的安全資料比對已安裝的套件，所以移植到舊版本的修正也算已修補。程式會顯示更新指令，由你自己執行。Kali 用 Debian sid 比對，只供參考。Fedora、RHEL、Arch、openSUSE 還不支援，畫面會說明。
+- **隱私**：麥克風與螢幕錄製來自 PipeWire 或 PulseAudio，相機來自開啟中的裝置。Linux 沒有可靠的位置使用紀錄，也看不到其他使用者的程式。
+- **隔離區**：拒絕隔離系統檔案和已安裝套件的檔案，請改為移除套件。
+- 桌面程式不能用 root 執行。需要 root 的檢查請用 `sudo antivirs-cli`。
+- GNOME 本身不顯示系統匣圖示。在這種桌面關閉視窗時，程式會先問你要不要在背景繼續。
+
+## 命令列
+
+`antivirs-cli`（Linux）或 `antivirs-cli.exe`（Windows）不需要桌面就能做同樣的檢查。它只回報，不會移動或刪除檔案。
+
+| 指令 | |
+|---|---|
+| `antivirs-cli update` | 下載漏洞資料與特徵碼 |
+| `antivirs-cli vuln` | 檢查已安裝軟體的已知漏洞 |
+| `antivirs-cli scan --quick`、`--full` 或路徑 | 掃描 |
+| `antivirs-cli ssh [--days N]` | 查看有哪些 IP 用 SSH 登入過這台電腦，包含成功與失敗，並標出不認識的 IP |
+| `antivirs-cli ssh trust <IP>` | 把自己的 IP 或網段加入已知清單（`forget` 移除，`known` 列出） |
+| `antivirs-cli status` | 顯示防護狀態 |
+
+結束代碼 0 表示沒有發現，1 表示有項目無法檢查，2 表示有項目需要處理。不認識的 IP 不等於被入侵，可能是你的手機，或電信業者換了位址。Linux 的 SSH 紀錄通常要用 `sudo` 才能讀取。
+
 ## 做不到的事
 
+前面幾點說的是 Windows，其餘兩個系統都適用。
+
 - **它不能取代 Microsoft Defender，請保持 Defender 開啟。** 要在程式執行**之前**攔截，需要經 Microsoft 簽署的核心驅動程式。本程式在一般使用者模式執行，會在檔案出現或程式啟動之後立刻檢查。
+- Linux 版同樣在檔案出現之後才檢查，不能在執行前攔截，也沒有核心模組。
 - **漏洞資料不是病毒碼。** CVE 說明哪個軟體有漏洞，不能用來辨識惡意程式。軟體有漏洞，也不代表你已經被攻擊。
 - **看不到程式上傳了什麼。**「讀取文件並上傳」只表示兩件事在十分鐘內都發生過。雲端硬碟和備份軟體本來就會這樣。
 - 預設大約每秒檢查一次開啟中的檔案，讀完就關的檔案可能漏掉；Windows 的上傳統計約每分鐘更新一次。「精確模式」會在讀檔與上傳發生時就記錄，但 Windows 只允許系統管理員使用，所以要由你自己開啟。程式若用「記憶體對應」開啟已在快取中的檔案，仍可能漏掉。
@@ -50,7 +87,7 @@
 
 ## 資料來源
 
-GitHub Actions 每小時重新整理資料，程式每小時檢查一次有沒有新版。GitHub 的排程有時會延遲。
+GitHub Actions 排定每小時重新整理資料，但 GitHub 常常延後執行，實際大約每幾小時更新一次。程式每小時檢查一次有沒有新版。
 
 | 來源 | 用途 |
 |---|---|
@@ -58,7 +95,8 @@ GitHub Actions 每小時重新整理資料，程式每小時檢查一次有沒�
 | [CVE.org](https://www.cve.org/) | NVD 還沒分析的新 CVE |
 | [CISA KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) | 已確認遭到利用的漏洞 |
 | [FIRST EPSS](https://www.first.org/epss/) | 被利用的機率 |
-| [MalwareBazaar](https://bazaar.abuse.ch/)（選用） | 近期惡意程式的 SHA-256。需要你自己的免費 abuse.ch Auth-Key，金鑰會加密存在你的電腦 |
+| [Ubuntu](https://ubuntu.com/security/oval) 與 [Debian](https://security-tracker.debian.org/) 的安全資料 | 哪個套件版本修補了哪個漏洞 |
+| [MalwareBazaar](https://bazaar.abuse.ch/)（選用） | 近期惡意程式的 SHA-256。需要你自己的免費 abuse.ch Auth-Key，金鑰存在你的電腦：Windows 會加密，Linux 存在只有你能讀取的檔案 |
 
 本產品使用 NVD API 的資料，但未經 NVD 認可或認證。
 
@@ -75,7 +113,14 @@ dotnet test app\AntiVirs.slnx
 powershell -NoProfile -ExecutionPolicy Bypass -File .\app\publish.ps1
 ```
 
-結果會放在 `dist\`。漏洞資料由 `feed/build_feed.py` 產生，只使用 Python 標準函式庫。
+Linux：
+
+```bash
+dotnet build app/tests/AntiVirs.Linux.Tests && bash app/tests/run-linux-tests.sh
+bash app/package-linux.sh x64     # 或 arm64
+```
+
+結果會放在 `dist/`。漏洞資料由 `feed/build_feed.py` 和 `feed/build_linux.py` 產生，只使用 Python 標準函式庫。
 
 ---
 

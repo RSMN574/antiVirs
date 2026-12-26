@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <OutputType>WinExe</OutputType>
     <AssemblyName>antiVirs</AssemblyName>
     <RootNamespace>AntiVirs.App</RootNamespace>
@@ -17,5 +18,6 @@
     <!-- WinForms is only here for the tray icon. Its names clash with WPF's. -->
     <Using Remove="System.Windows.Forms" />
     <Using Remove="System.Drawing" />
+    <Using Include="AntiVirs.Core.Services" />
   </ItemGroup>
 </Project>

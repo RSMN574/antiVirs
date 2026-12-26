@@ -1,7 +1,7 @@
 ﻿<#
 .SYNOPSIS
-  Builds the release folder and zip: antiVirs.exe (no .NET installation needed) and the
-  read-only forensic tool in "forensics".
+  Builds the Windows release folder and zip: antiVirs.exe and antivirs-cli.exe (no .NET
+  installation needed) and the read-only forensic tool in "forensics".
 #>
 param([string]$Out = (Join-Path $PSScriptRoot '..\dist'))
 $ErrorActionPreference = 'Stop'
@@ -14,14 +14,16 @@ if (Get-Process antiVirs -ErrorAction SilentlyContinue | Where-Object { $_.Path 
 }
 if (Test-Path $folder) { Remove-Item $folder -Recurse }
 
-dotnet publish (Join-Path $PSScriptRoot 'src\AntiVirs.App') -c Release -r win-x64 --self-contained -o $folder --nologo -v q `
-    -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none
-if ($LASTEXITCODE) { throw 'publish failed' }
+foreach ($program in 'AntiVirs.App', 'AntiVirs.Cli') {
+    dotnet publish (Join-Path $PSScriptRoot "src\$program") -c Release -f net10.0-windows10.0.19041.0 -r win-x64 --self-contained -o $folder --nologo -v q `
+        -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none
+    if ($LASTEXITCODE) { throw "publish failed: $program" }
+}
 
 # Named one by one, so that Reports\ and other personal data can never end up in a release.
 $tool = New-Item -ItemType Directory (Join-Path $folder 'forensics')
 foreach ($item in 'Invoke-InfostealerForensics.ps1', 'Run-Forensics.cmd', 'config', 'src') { Copy-Item (Join-Path $repo $item) $tool -Recurse }
-foreach ($item in 'LICENSE', 'README.md', 'README.zh-TW.md') { Copy-Item (Join-Path $repo $item) $folder }
+foreach ($item in 'LICENSE', 'README.md', 'README.zh-TW.md', 'app\THIRD-PARTY-NOTICES.txt') { Copy-Item (Join-Path $repo $item) $folder }
 
 $zip = Join-Path $Out "$name.zip"
 if (Test-Path $zip) { Remove-Item $zip }

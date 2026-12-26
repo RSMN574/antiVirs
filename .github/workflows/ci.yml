@@ -49,6 +49,62 @@ jobs:
         shell: powershell
         run: powershell -NoProfile -ExecutionPolicy Bypass -File .\app\publish.ps1
 
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build
+        run: |
+          dotnet build app/tests/AntiVirs.Linux.Tests --nologo
+          dotnet build app/src/AntiVirs.Cli --nologo
+
+      - name: Tests
+        # Ubuntu keeps ordinary users from making the namespace in which one test runs with few inotify watches.
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          bash app/tests/run-linux-tests.sh
+
+      - name: Build the packages
+        run: |
+          bash app/package-linux.sh x64
+          bash app/package-linux.sh arm64
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: linux-packages
+          path: dist/
+          retention-days: 7
+
+  linux-package:
+    needs: linux
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-latest, arch: amd64, image: "debian:12" }
+          - { runner: ubuntu-latest, arch: amd64, image: "debian:13" }
+          - { runner: ubuntu-latest, arch: amd64, image: "ubuntu:22.04" }
+          - { runner: ubuntu-latest, arch: amd64, image: "ubuntu:24.04" }
+          - { runner: ubuntu-latest, arch: amd64, image: "ubuntu:26.04" }
+          - { runner: ubuntu-24.04-arm, arch: arm64, image: "debian:13" }
+          - { runner: ubuntu-24.04-arm, arch: arm64, image: "ubuntu:24.04" }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v6
+        with:
+          name: linux-packages
+          path: dist
+
+      - name: Install, run and remove in a clean ${{ matrix.image }}
+        run: docker run --rm -v "$PWD:/repo:ro" ${{ matrix.image }} bash -c 'bash /repo/app/tests/test-package.sh /repo/dist/antivirs_*_${{ matrix.arch }}.deb'
+
   feed:
     runs-on: ubuntu-latest
     steps:
@@ -56,4 +112,4 @@ jobs:
 
       - name: Tests
         working-directory: feed
-        run: python3 -m unittest -q test_build_feed
+        run: python3 -m unittest -q test_build_feed test_build_linux

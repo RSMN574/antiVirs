@@ -1,13 +1,27 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <!-- Windows builds both, so a mistake in the Linux half shows up here too. -->
+    <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('Windows'))">net10.0-windows10.0.19041.0;net10.0</TargetFrameworks>
+    <TargetFrameworks Condition="!$([MSBuild]::IsOSPlatform('Windows'))">net10.0</TargetFrameworks>
     <RootNamespace>AntiVirs.Core</RootNamespace>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <OnWindows Condition="$(TargetFramework.Contains('windows'))">true</OnWindows>
   </PropertyGroup>
   <ItemGroup>
-    <!-- For DPAPI (ProtectedData), which ships with the desktop runtime. -->
-    <FrameworkReference Include="Microsoft.WindowsDesktop.App" />
     <InternalsVisibleTo Include="AntiVirs.Tests" />
-    <EmbeddedResource Include="..\..\..\feed\rules.json" LogicalName="rules.json" />
+    <InternalsVisibleTo Include="AntiVirs.Linux.Tests" />
     <EmbeddedResource Include="..\..\..\feed\catalog.json" LogicalName="catalog.json" />
+  </ItemGroup>
+  <!-- Both folders define the same types. Each target compiles one of them. -->
+  <ItemGroup Condition="'$(OnWindows)' == 'true'">
+    <Compile Remove="Platforms\Linux\**" />
+    <!-- DPAPI and event logs. The desktop runtime has them too, but would double the size of the command-line program. -->
+    <PackageReference Include="System.Diagnostics.EventLog" Version="10.0.0" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.0" />
+    <EmbeddedResource Include="..\..\..\feed\rules.json" LogicalName="rules.json" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(OnWindows)' != 'true'">
+    <Compile Remove="Platforms\Windows\**" />
+    <EmbeddedResource Include="..\..\..\feed\linux\rules.json" LogicalName="rules.json" />
   </ItemGroup>
 </Project>

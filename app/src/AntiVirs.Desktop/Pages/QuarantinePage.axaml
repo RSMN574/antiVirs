@@ -1,0 +1,21 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:q="using:AntiVirs.Core.Quarantine" x:Class="AntiVirs.Desktop.Pages.QuarantinePage">
+    <Grid Margin="28,24,28,20" RowDefinitions="Auto,Auto,*,Auto">
+        <TextBlock Text="隔離區" Classes="title" />
+        <TextBlock Name="Summary" Grid.Row="1" Classes="muted" Margin="0,6,0,16" />
+        <ListBox Name="Items" Grid.Row="2" Classes="list" SelectionChanged="Selected" AutomationProperties.Name="隔離的檔案">
+            <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="q:QuarantineItem">
+                    <StackPanel Margin="0,4">
+                        <TextBlock Text="{Binding ThreatName}" Classes="strong" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding OriginalPath}" TextWrapping="Wrap" Margin="0,2" />
+                        <TextBlock Classes="muted small"><Run Text="{Binding QuarantinedAt, Converter={StaticResource Text}, Mode=OneWay}" /><Run Text="   " /><Run Text="{Binding Size, Converter={StaticResource Text}, ConverterParameter=size, Mode=OneWay}" /></TextBlock>
+                    </StackPanel>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+        <WrapPanel Name="Actions" Grid.Row="3" Margin="0,12,0,0">
+            <Button Name="RestoreButton" Content="還原並信任" Click="Restore" Margin="0,0,8,0" />
+            <Button Name="DeleteButton" Content="永久刪除" Click="Delete" />
+        </WrapPanel>
+    </Grid>
+</UserControl>

@@ -1,8 +1,5 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
-using System.Net.Http;
-using System.Windows;
-using System.Windows.Threading;
 using AntiVirs.Core.Monitoring;
 using AntiVirs.Core.Privacy;
 using AntiVirs.Core.Quarantine;
@@ -11,20 +8,20 @@ using AntiVirs.Core.Storage;
 using AntiVirs.Core.Updates;
 using AntiVirs.Core.Vulnerabilities;
 
-namespace AntiVirs.App;
+namespace AntiVirs.Core.Services;
 
 public sealed record LastScan(ScanMode Mode, DateTimeOffset Finished, long Checked, int Found);
 
-/// <summary>Owns everything that lives as long as the app. Change events are raised on the UI thread.</summary>
+/// <summary>Owns everything that lives as long as the app. Change events are raised through <c>post</c>, on the UI thread.</summary>
 public sealed class AppServices : INotifyPropertyChanged, IDisposable
 {
-    private readonly Dispatcher ui = Application.Current.Dispatcher;
     private readonly CancellationTokenSource closing = new();
     private readonly HttpClient http = FeedUpdater.CreateClient();
     private readonly SemaphoreSlim checking = new(1, 1);
     private readonly string pendingFile, lastScanFile, seenFile;
 
-    public AppServices()
+    /// <param name="post">Runs something on the UI thread.</param>
+    public AppServices(Action<Action> post)
     {
         Data = AppData.Default();
         Settings = Settings.Load(Data);
@@ -32,21 +29,21 @@ public sealed class AppServices : INotifyPropertyChanged, IDisposable
         History = new History(Data);
         Updater = new FeedUpdater(Data, Settings, http);
         Bazaar = new MalwareBazaarUpdater(Data, Settings, http);
-        Scanner = new FileScanner(Hashes, Allowed, Settings, Data, new Amsi());
+        Scanner = new FileScanner(Hashes, Allowed, Settings, Data, ExternalEngine.Content());
         Protection = new ProtectionService(Scanner, Settings, Data);
         Quarantine = new QuarantineStore(Data, Allowed);
         Privacy = new PrivacyMonitor(Settings, Data);
-        pendingFile = System.IO.Path.Combine(Data.Root, "pending.json");
-        lastScanFile = System.IO.Path.Combine(Data.Root, "last-scan.json");
-        seenFile = System.IO.Path.Combine(Data.Root, "seen-exploited.json");
+        pendingFile = Path.Combine(Data.Root, "pending.json");
+        lastScanFile = Path.Combine(Data.Root, "last-scan.json");
+        seenFile = Path.Combine(Data.Root, "seen-exploited.json");
         LastScan = AppData.Load<LastScan>(lastScanFile);
         foreach (var d in AppData.Load<List<Detection>>(pendingFile) ?? [])
-            if (System.IO.File.Exists(d.Path)) Detections.Add(d);
+            if (File.Exists(d.Path)) Detections.Add(d);
         Detections.CollectionChanged += (_, _) => { SavePending(); Changed(nameof(Detections)); };
-        Protection.ThreatFound += d => ui.BeginInvoke(() => OnThreat(d));
-        Privacy.SensorStarted += a => ui.BeginInvoke(() => OnSensor(a));
-        Privacy.UploadFound += f => ui.BeginInvoke(() => OnUpload(f));
-        Protection.AutostartAdded += (entry, signature) => ui.BeginInvoke(() => OnAutostart(entry, signature));
+        Protection.ThreatFound += d => post(() => OnThreat(d));
+        Privacy.SensorStarted += a => post(() => OnSensor(a));
+        Privacy.UploadFound += f => post(() => OnUpload(f));
+        Protection.AutostartAdded += (entry, signature) => post(() => OnAutostart(entry, signature));
     }
 
     public AppData Data { get; }
@@ -67,7 +64,7 @@ public sealed class AppServices : INotifyPropertyChanged, IDisposable
     public ObservableCollection<UploadFinding> Uploads { get; } = [];
     public VulnerabilityReport? Report { get; private set; }
     public LastScan? LastScan { get; private set; }
-    public DefenderStatus? Defender { get; private set; }
+    public EngineStatus? Engine { get; private set; }
     public bool Updating { get; private set; }
     public string UpdateMessage { get; private set; } = "";
     /// <summary>The last answer about the abuse.ch key.</summary>
@@ -95,8 +92,8 @@ public sealed class AppServices : INotifyPropertyChanged, IDisposable
             {
                 if (Settings.AutoUpdate) await UpdateAsync();
                 await Task.Delay(TimeSpan.FromHours(1), closing.Token);
-                Defender = await Task.Run(Core.Scanning.Defender.Status);
-                Changed(nameof(Defender));
+                Engine = await Task.Run(ExternalEngine.Status);
+                Changed(nameof(Engine));
             }
         }
         catch (OperationCanceledException) { }
@@ -141,14 +138,9 @@ public sealed class AppServices : INotifyPropertyChanged, IDisposable
         await checking.WaitAsync(closing.Token);
         try
         {
-            (Report, Defender) = await Task.Run(() =>
-            {
-                var database = Updater.LoadDatabase();
-                var report = database is null ? null : VulnerabilityMatcher.Check(database, Updater.LoadCatalog(), Inventory.Installed(), Inventory.Windows());
-                return (report, Core.Scanning.Defender.Status());
-            });
+            (Report, Engine) = await Task.Run(() => (SoftwareCheck.Run(Updater), ExternalEngine.Status()));
             Changed(nameof(Report));
-            Changed(nameof(Defender));
+            Changed(nameof(Engine));
             NotifyNewExploited();
             // The parsed database is over 100 MB and not needed until the next check, an hour from now.
             await Task.Run(() => GC.Collect(2, GCCollectionMode.Aggressive, blocking: true, compacting: true));
@@ -173,7 +165,7 @@ public sealed class AppServices : INotifyPropertyChanged, IDisposable
     public void AddDetection(Detection detection)
     {
         for (var i = Detections.Count - 1; i >= 0; i--)
-            if (Detections[i].Path.Equals(detection.Path, StringComparison.OrdinalIgnoreCase)) Detections.RemoveAt(i);
+            if (Detections[i].Path.Equals(detection.Path, PathRules.Comparison)) Detections.RemoveAt(i);
         Detections.Insert(0, detection);
     }
 
@@ -181,14 +173,15 @@ public sealed class AppServices : INotifyPropertyChanged, IDisposable
     {
         AddDetection(d);
         History.Add("threat", (d.Verdict == Verdict.Malicious ? "發現惡意檔案：" : "發現可疑檔案：") + d.Name, d.DisplayPath);
-        Notify?.Invoke(d.Verdict == Verdict.Malicious ? "發現惡意檔案" : "發現可疑檔案", $"{System.IO.Path.GetFileName(d.Path)}\n按這裡決定如何處理。", "scan");
+        Notify?.Invoke(d.Verdict == Verdict.Malicious ? "發現惡意檔案" : "發現可疑檔案", $"{Path.GetFileName(d.Path)}\n按這裡決定如何處理。", "scan");
     }
 
     private void OnAutostart(AutostartEntry entry, SignatureInfo signature)
     {
-        var signer = signature.IsValid ? $"簽署者：{signature.Signer}" : "沒有有效的數位簽章";
+        if (entry.IsOwn) return;
+        var signer = signature.IsTrusted ? FileTrust.Origin(signature.Signer) : FileTrust.Doubt;
         History.Add("autostart", $"新增了開機自動執行：{entry.Name}", $"{entry.Command}（{signer}）");
-        if (!signature.IsValid) Notify?.Invoke("新增了開機自動執行的程式", $"{entry.Name}\n{signer}", "home");
+        if (!signature.IsTrusted) Notify?.Invoke("新增了開機自動執行的程式", $"{entry.Name}\n{signer}", "home");
     }
 
     private readonly HashSet<string> warnedSensors = [];
@@ -199,8 +192,8 @@ public sealed class AppServices : INotifyPropertyChanged, IDisposable
         var (use, trust) = (alert.Use, alert.Trust);
         if (!alert.FirstTime && (trust.Trusted || warnedSensors.Contains(use.Key))) return;
         warnedSensors.Add(use.Key);
-        var what = Pages.UseRow.SensorName(use.Sensor);
-        var signer = trust.Trusted ? "" : "（沒有有效的數位簽章）";
+        var what = UseRow.SensorName(use.Sensor);
+        var signer = trust.Trusted ? "" : $"（{FileTrust.Doubt}）";
         History.Add("privacy", $"{trust.Name} {(alert.FirstTime ? "第一次" : "")}使用{what}", (use.Packaged ? use.App : use.App + signer));
         Notify?.Invoke($"{trust.Name} 正在使用{what}", (alert.FirstTime ? "這是第一次發現它使用。" : "") + signer + "\n如果不是你開啟的，請按這裡查看。", "privacy");
     }
@@ -208,7 +201,7 @@ public sealed class AppServices : INotifyPropertyChanged, IDisposable
     private void OnUpload(UploadFinding finding)
     {
         for (var i = Uploads.Count - 1; i >= 0; i--)
-            if (Uploads[i].Program.Equals(finding.Program, StringComparison.OrdinalIgnoreCase)) Uploads.RemoveAt(i);
+            if (Uploads[i].Program.Equals(finding.Program, PathRules.Comparison)) Uploads.RemoveAt(i);
         Uploads.Insert(finding.Level == PrivacyLevel.Warning ? 0 : Uploads.Count(u => u.Level == PrivacyLevel.Warning), finding);
         while (Uploads.Count > 200) Uploads.RemoveAt(Uploads.Count - 1);
         Changed(nameof(Uploads));
@@ -221,7 +214,7 @@ public sealed class AppServices : INotifyPropertyChanged, IDisposable
     {
         Settings.TrustedUploaders = [.. Settings.TrustedUploaders, program];      // the monitor reads the old list meanwhile
         for (var i = Uploads.Count - 1; i >= 0; i--)
-            if (Uploads[i].Program.Equals(program, StringComparison.OrdinalIgnoreCase)) Uploads.RemoveAt(i);
+            if (Uploads[i].Program.Equals(program, PathRules.Comparison)) Uploads.RemoveAt(i);
         SaveSettings();
     }
 
@@ -232,11 +225,43 @@ public sealed class AppServices : INotifyPropertyChanged, IDisposable
             LastScan = new(summary.Mode, DateTimeOffset.Now, summary.Checked, summary.Detections.Count);
             AppData.Save(lastScanFile, LastScan);
         }
-        History.Add("scan", $"{ModeName(summary.Mode)}{(summary.Cancelled ? "已中斷" : "完成")}", $"檢查 {summary.Checked:N0} 個檔案，發現 {summary.Detections.Count} 個項目");
+        History.Add("scan", $"{Words.ModeName(summary.Mode)}{(summary.Cancelled ? "已中斷" : "完成")}", $"檢查 {summary.Checked:N0} 個檔案，發現 {summary.Detections.Count} 個項目");
         Changed(nameof(LastScan));
     }
 
-    public static string ModeName(ScanMode mode) => mode switch { ScanMode.Quick => "快速掃描", ScanMode.Full => "完整掃描", _ => "自訂掃描" };
+    /// <summary>Move files to quarantine, asking before a program is ended. Returns what could not be done.</summary>
+    public async Task<IReadOnlyList<string>> QuarantineAsync(IReadOnlyList<Detection> chosen, Func<Detection, IReadOnlyList<FileUser>, Task<bool>> mayStop)
+    {
+        var problems = new List<string>();
+        foreach (var detection in chosen)
+        {
+            var result = await Task.Run(() => Quarantine.Add(detection));
+            if (result.Status == QuarantineStatus.InUse)
+            {
+                await Task.Delay(700);                                  // perhaps another scanner was only passing by
+                result = await Task.Run(() => Quarantine.Add(detection));
+            }
+            if (result is { Status: QuarantineStatus.InUse, Users: { } users } && !users.Any(u => u.IsSystem) && await mayStop(detection, users))
+            {
+                if (await Task.Run(() => FileUsers.Stop(users))) result = await Task.Run(() => Quarantine.Add(detection));
+                else result = result with { Message = "無法結束使用這個檔案的程式。請重新開機後再試。" };
+            }
+            if (result.Status is QuarantineStatus.Done or QuarantineStatus.Missing)
+            {
+                Detections.Remove(detection);
+                if (result.Status == QuarantineStatus.Done) History.Add("quarantine", "已隔離：" + detection.Name, detection.Path);
+            }
+            else problems.Add($"{Path.GetFileName(detection.Path)}：{result.Message}");
+        }
+        return problems;
+    }
+
+    public void Trust(Detection detection)
+    {
+        Allowed.Add(detection.Sha256, Path.GetFileName(detection.InnerPath ?? detection.Path));
+        History.Add("trust", "已信任檔案", detection.DisplayPath);
+        Detections.Remove(detection);
+    }
 
     public void SaveSettings()
     {
@@ -248,7 +273,7 @@ public sealed class AppServices : INotifyPropertyChanged, IDisposable
     private void SavePending()
     {
         try { AppData.Save(pendingFile, Detections.ToList()); }
-        catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException) { Data.Log("pending: " + e.Message); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Data.Log("pending: " + e.Message); }
     }
 
     public void Dispose()

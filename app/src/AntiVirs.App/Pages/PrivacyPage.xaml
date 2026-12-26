@@ -39,7 +39,7 @@
                 <ListView.ItemTemplate>
                     <DataTemplate>
                         <DockPanel Margin="0,7">
-                            <TextBlock Text="{Binding Icon}" FontFamily="{StaticResource IconFont}" FontSize="17" Width="34" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding Sensor, Converter={StaticResource Text}}" FontFamily="{StaticResource IconFont}" FontSize="17" Width="34" VerticalAlignment="Center" />
                             <TextBlock DockPanel.Dock="Right" Text="{Binding When}" Style="{StaticResource Muted}" TextWrapping="NoWrap" VerticalAlignment="Center" Margin="16,0,0,0" />
                             <StackPanel>
                                 <WrapPanel>

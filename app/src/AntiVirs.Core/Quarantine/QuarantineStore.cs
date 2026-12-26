@@ -1,16 +1,14 @@
 using System.Buffers.Binary;
-using System.ComponentModel;
-using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using AntiVirs.Core.Scanning;
 using AntiVirs.Core.Storage;
-using Microsoft.Win32.SafeHandles;
 
 namespace AntiVirs.Core.Quarantine;
 
 public sealed record QuarantineItem(
     string Id, string OriginalPath, string Sha256, long Size, string ThreatName, Verdict Verdict, IReadOnlyList<string> Reasons,
-    DateTimeOffset QuarantinedAt, DateTime CreatedUtc, DateTime ModifiedUtc, string? ZoneIdentifier, string ProtectedKey);
+    DateTimeOffset QuarantinedAt, DateTime CreatedUtc, DateTime ModifiedUtc, string? ZoneIdentifier, string ProtectedKey,
+    int? Mode = null);
 
 public enum QuarantineStatus { Done, Missing, Protected, InUse, Changed, Failed }
 
@@ -18,9 +16,9 @@ public sealed record QuarantineResult(QuarantineStatus Status, string Message, Q
 
 /// <summary>
 /// Moves files into encrypted containers and back. Call it only after the user has confirmed.
-/// The original is deleted last, through the handle it was read from, once the container has been read back.
+/// The original is deleted last, by the same handle or file identity it was read from, once the container has been read back.
 /// </summary>
-public sealed partial class QuarantineStore(AppData data, AllowList allowed)
+public sealed class QuarantineStore(AppData data, AllowList allowed)
 {
     private const int ChunkSize = 1 << 20;
     private static ReadOnlySpan<byte> Magic => "AVQ1"u8;
@@ -42,27 +40,15 @@ public sealed partial class QuarantineStore(AppData data, AllowList allowed)
         var container = ContainerPath(id);
         try
         {
-            // First hold the file so it cannot change, and decide. Windows reads signatures and streams only while
-            // nobody holds delete access, so that comes second.
-            using var pin = CreateFile(LongPath(Path.GetFullPath(detection.Path)), GenericRead, ShareRead | ShareDelete, 0, OpenExisting, 0, 0);
-            if (pin.IsInvalid) return FromError(Marshal.GetLastPInvokeError(), detection.Path);
-            var path = FinalPath(pin) ?? Path.GetFullPath(detection.Path);      // follows links
-            if (Refusal(path) is { } refusal) return new(QuarantineStatus.Protected, refusal);
-            var zone = ReadZone(path);
-            var info = new FileInfo(path);
-
-            using var handle = CreateFile(LongPath(path), GenericRead | Delete, ShareRead | ShareDelete, 0, OpenExisting, 0, 0);
-            if (handle.IsInvalid) return FromError(Marshal.GetLastPInvokeError(), path);
-            if (!path.Equals(FinalPath(handle) ?? path, StringComparison.OrdinalIgnoreCase)) return new(QuarantineStatus.Changed, "檔案位置剛剛有變動，請重新掃描。");
-            pin.Dispose();
-            Directory.CreateDirectory(data.QuarantineDirectory);
+            using var file = HeldFile.Open(detection.Path, out var problem);
+            if (file is null) return problem!;
+            AppData.CreatePrivateFolder(data.QuarantineDirectory);
             var key = RandomNumberGenerator.GetBytes(32);
-            using var source = new FileStream(handle, FileAccess.Read, 1);
-            var size = source.Length;
+            var size = file.Content.Length;
             string sha256;
-            using (var target = new FileStream(container, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            using (var target = AppData.CreatePrivateFile(container))
             {
-                sha256 = Encrypt(source, target, key);
+                sha256 = Encrypt(file.Content, target, key);
                 target.Flush(flushToDisk: true);
             }
             if (!string.IsNullOrEmpty(expectedSha256) && !sha256.Equals(expectedSha256, StringComparison.OrdinalIgnoreCase))
@@ -75,17 +61,15 @@ public sealed partial class QuarantineStore(AppData data, AllowList allowed)
                 if (Decrypt(check, Stream.Null, key) != sha256) throw new InvalidDataException("隔離檔驗證失敗");
             }
 
-            var item = new QuarantineItem(id, path, sha256, size, detection.Name, detection.Verdict, detection.Reasons, DateTimeOffset.Now,
-                info.CreationTimeUtc, info.LastWriteTimeUtc, zone,
-                Convert.ToBase64String(ProtectedData.Protect(key, null, DataProtectionScope.CurrentUser)));
+            var item = new QuarantineItem(id, file.Path, sha256, size, detection.Name, detection.Verdict, detection.Reasons, DateTimeOffset.Now,
+                file.CreatedUtc, file.ModifiedUtc, file.Origin, Convert.ToBase64String(UserSecret.Protect(key)), file.Mode);
             AppData.Save(MetadataPath(id), item);
 
-            if (!MarkForDeletion(handle, out var error))
+            if (file.Remove() is { } failure)
             {
                 File.Delete(container);
                 File.Delete(MetadataPath(id));
-                handle.Dispose();       // the Restart Manager cannot see a running program while we hold delete access
-                return FromError(error, path);
+                return failure;
             }
             return new(QuarantineStatus.Done, "已隔離", item);
         }
@@ -108,9 +92,9 @@ public sealed partial class QuarantineStore(AppData data, AllowList allowed)
         try
         {
             Directory.CreateDirectory(folder);
-            var key = ProtectedData.Unprotect(Convert.FromBase64String(item.ProtectedKey), null, DataProtectionScope.CurrentUser);
+            var key = UserSecret.Unprotect(Convert.FromBase64String(item.ProtectedKey));
             using (var source = File.OpenRead(ContainerPath(id)))
-            using (var target = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            using (var target = AppData.CreatePrivateFile(temp))
             {
                 if (Decrypt(source, target, key) != item.Sha256) throw new InvalidDataException("內容驗證失敗");
                 target.Flush(flushToDisk: true);
@@ -125,7 +109,7 @@ public sealed partial class QuarantineStore(AppData data, AllowList allowed)
         }
         try
         {
-            if (item.ZoneIdentifier is not null) File.WriteAllText(item.OriginalPath + ":Zone.Identifier", item.ZoneIdentifier);
+            HeldFile.RestoreOrigin(item);
             File.SetCreationTimeUtc(item.OriginalPath, item.CreatedUtc);
             File.SetLastWriteTimeUtc(item.OriginalPath, item.ModifiedUtc);
         }
@@ -144,26 +128,6 @@ public sealed partial class QuarantineStore(AppData data, AllowList allowed)
 
     private string ContainerPath(string id) => Path.Combine(data.QuarantineDirectory, id + ".avq");
     private string MetadataPath(string id) => Path.Combine(data.QuarantineDirectory, id + ".json");
-
-    private static string? Refusal(string path)
-    {
-        if (PathRules.IsWindowsPath(path)) return "這是 Windows 系統資料夾內的檔案。隔離可能讓電腦無法開機，因此不處理。請改用 Defender。";
-        if (PathRules.IsUnder(path, AppContext.BaseDirectory)) return "這是 antiVirs 自己的檔案。";
-        var signature = Authenticode.Check(path);
-        if (signature.IsMicrosoft) return "這個檔案有 Microsoft 的有效簽章，不會隔離。";
-        if (signature.IsValid && signature.Signer.Length == 0) return "這個檔案有有效簽章，但讀不出簽署者，因此不處理。";
-        return null;
-    }
-
-    private static QuarantineResult FromError(int error, string path) => error switch
-    {
-        2 or 3 => new(QuarantineStatus.Missing, "檔案已經不存在。"),
-        5 or 32 or 33 or 1224 when FileUsers.Of(path) is { Count: > 0 } users =>
-            new(QuarantineStatus.InUse, "檔案正在使用中：" + string.Join("、", users.Select(u => u.Name).Distinct()), null, users),
-        5 => new(QuarantineStatus.Failed, "沒有權限移動這個檔案。請以系統管理員身分執行 antiVirs 後再試。"),
-        225 or 226 => new(QuarantineStatus.Failed, "Defender 已攔截這個檔案，請到「Windows 安全性」處理。"),
-        _ => new(QuarantineStatus.Failed, new Win32Exception(error).Message),
-    };
 
     // Container: magic, then chunks of [length:4][tag:16][ciphertext]. Every file has its own key, so the
     // chunk number is a safe nonce. The "last" flag is authenticated, which makes truncation detectable.
@@ -215,56 +179,8 @@ public sealed partial class QuarantineStore(AppData data, AllowList allowed)
         }
     }
 
-    private static string? ReadZone(string path)
-    {
-        try
-        {
-            var text = File.ReadAllText(path + ":Zone.Identifier");
-            return text.Length <= 8192 ? text : null;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException) { return null; }
-    }
-
     private static void TryDelete(string path)
     {
         try { File.Delete(path); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
-
-    private const uint GenericRead = 0x80000000, Delete = 0x00010000, ShareRead = 1, ShareDelete = 4, OpenExisting = 3;
-
-    private static unsafe string? FinalPath(SafeFileHandle handle)
-    {
-        var buffer = new char[32768];
-        int length;
-        fixed (char* p = buffer) length = GetFinalPathNameByHandle(handle, p, buffer.Length, 0);
-        if (length <= 0 || length >= buffer.Length) return null;
-        var path = new string(buffer, 0, length);
-        return path.StartsWith(@"\\?\UNC\", StringComparison.Ordinal) ? @"\\" + path[8..]
-            : path.StartsWith(@"\\?\", StringComparison.Ordinal) ? path[4..] : path;
-    }
-
-    private static string LongPath(string path) =>
-        path.StartsWith(@"\\?\", StringComparison.Ordinal) ? path : path.StartsWith(@"\\", StringComparison.Ordinal) ? @"\\?\UNC\" + path[2..] : @"\\?\" + path;
-
-    private static bool MarkForDeletion(SafeFileHandle handle, out int error)
-    {
-        uint flags = 0x1 | 0x2 | 0x10;                                       // delete, POSIX semantics, ignore read-only
-        if (SetFileInformationByHandle(handle, 21, ref flags, 4)) { error = 0; return true; }
-        error = Marshal.GetLastPInvokeError();
-        if (error is not (1 or 50 or 87)) return false;                      // file system without the extended call (FAT, exFAT)
-        flags = 1;
-        var done = SetFileInformationByHandle(handle, 4, ref flags, 1);
-        error = done ? 0 : Marshal.GetLastPInvokeError();
-        return done;
-    }
-
-    [LibraryImport("kernel32.dll", EntryPoint = "CreateFileW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
-    private static partial SafeFileHandle CreateFile(string name, uint access, uint share, nint security, uint disposition, uint flags, nint template);
-
-    [LibraryImport("kernel32.dll", EntryPoint = "GetFinalPathNameByHandleW", SetLastError = true)]
-    private static unsafe partial int GetFinalPathNameByHandle(SafeFileHandle handle, char* path, int size, uint flags);
-
-    [LibraryImport("kernel32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool SetFileInformationByHandle(SafeFileHandle handle, int infoClass, ref uint info, uint size);
 }

@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>antivirs</AssemblyName>
+    <RootNamespace>AntiVirs.Desktop</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+    <PackageReference Include="Tmds.DBus.Protocol" Version="0.95.2" />
+    <ProjectReference Include="..\AntiVirs.Core\AntiVirs.Core.csproj" />
+    <AvaloniaResource Include="Assets\*.png;Assets\*.otf" />
+    <None Include="Assets\NotoSansTC-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
+    <Using Include="AntiVirs.Core.Services" />
+  </ItemGroup>
+</Project>

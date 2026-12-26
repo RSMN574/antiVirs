@@ -56,14 +56,16 @@ public sealed class DocumentRuleTests
     [Theory]
     [InlineData(@"D:\tools\x.exe", @"C:\Users\a\Documents\report.docx", FileInterest.Document)]
     [InlineData(@"D:\tools\x.exe", @"D:\work\keys.kdbx", FileInterest.Document)]
+    [InlineData(@"C:\Users\a\x.exe", @"C:\Users\a\Documents\report.docx", FileInterest.Document)]
+    [InlineData(@"C:\Users\a\Downloads\x.exe", @"C:\Users\a\Downloads\report.docx", FileInterest.Document)]
     [InlineData(@"D:\tools\x.exe", @"D:\tools\help\readme.txt", FileInterest.None)]
     [InlineData(@"D:\tools\x.exe", @"D:\code\node_modules\p\license.txt", FileInterest.None)]
     [InlineData(@"D:\tools\x.exe", @"C:\Users\a\AppData\Local\app\log.txt", FileInterest.None)]
     [InlineData(@"D:\tools\x.exe", @"C:\Users\a\Videos\film.mp4", FileInterest.None)]
-    [InlineData(@"D:\tools\x.exe", @"C:\Users\a\AppData\Local\Google\Chrome\User Data\Default\Login Data", FileInterest.BrowserSecret)]
-    [InlineData(@"D:\tools\x.exe", @"C:\Users\a\AppData\Roaming\Mozilla\Firefox\Profiles\p\key4.db", FileInterest.BrowserSecret)]
+    [InlineData(@"D:\tools\x.exe", @"C:\Users\a\AppData\Local\Google\Chrome\User Data\Default\Login Data", FileInterest.Secret)]
+    [InlineData(@"D:\tools\x.exe", @"C:\Users\a\AppData\Roaming\Mozilla\Firefox\Profiles\p\key4.db", FileInterest.Secret)]
     [InlineData(@"C:\p\chrome.exe", @"C:\Users\a\AppData\Local\Google\Chrome\User Data\Default\Login Data", FileInterest.None)]
-    [InlineData(@"C:\p\chrome.exe", @"C:\Users\a\AppData\Local\Microsoft\Edge\User Data\Default\Network\Cookies", FileInterest.BrowserSecret)]
+    [InlineData(@"C:\p\chrome.exe", @"C:\Users\a\AppData\Local\Microsoft\Edge\User Data\Default\Network\Cookies", FileInterest.Secret)]
     [InlineData(@"C:\p\chat.exe", @"C:\Users\a\AppData\Roaming\chat\Cookies", FileInterest.None)]
     public void FilesAreClassifiedByPath(string program, string file, FileInterest expected) =>
         Assert.Equal(expected, DocumentRules.Classify(program, file));
@@ -111,7 +113,7 @@ public sealed class UploadAnalysisTests
     {
         analysis.Read(@"D:\odd.exe", @"C:\Users\a\AppData\Local\Google\Chrome\User Data\Default\Login Data", T0);
         var finding = Assert.Single(analysis.Evaluate(T0));
-        Assert.True(finding is { BrowserSecrets: true, Level: PrivacyLevel.Warning });
+        Assert.True(finding is { Secrets: true, Level: PrivacyLevel.Warning });
     }
 
     [Fact]
@@ -122,6 +124,28 @@ public sealed class UploadAnalysisTests
         Assert.Empty(analysis.Evaluate(T0));
         analysis.Sent(@"D:\odd.exe", 9_000_000, T0.AddMinutes(11));
         Assert.Empty(analysis.Evaluate(T0.AddMinutes(11)));
+    }
+
+    /// <summary>Open files are looked at again and again. What was sent since the first look counts, not since the last.</summary>
+    [Fact]
+    public void DocumentsThatStayOpenCountFromTheFirstLook()
+    {
+        for (var second = 0; second < 30; second++)
+        {
+            ReadDocuments(@"D:\odd.exe", 6, T0.AddSeconds(second));
+            analysis.Sent(@"D:\odd.exe", 1000, T0.AddSeconds(second));
+        }
+        Assert.Equal((PrivacyLevel.Warning, 30_000L), Assert.Single(analysis.Evaluate(T0.AddSeconds(30))) is var f ? (f.Level, f.Sent) : default);
+    }
+
+    /// <summary>Opening a connection counts as one byte, often just before the documents are seen.</summary>
+    [Fact]
+    public void DataSentRightAfterReadingIsNotAddedToWhatWasSentBefore()
+    {
+        analysis.Sent(@"D:\odd.exe", 1, T0);
+        ReadDocuments(@"D:\odd.exe", 6, T0.AddSeconds(1));
+        analysis.Sent(@"D:\odd.exe", 60_000, T0.AddSeconds(2));
+        Assert.Equal(60_000, Assert.Single(analysis.Evaluate(T0.AddSeconds(2))).Sent);
     }
 
     [Fact]

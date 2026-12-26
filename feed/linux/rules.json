@@ -1,0 +1,104 @@
+{
+  "schema": 1,
+  "version": "2026.12.26",
+  "_comment": "Content rules for Linux. Same format as ../rules.json. A file is only reported when signals from two groups add up to 50, so one common habit in a script is not enough.",
+  "hashes": [
+    {"sha256": "275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f", "name": "EICAR-Test-File"}
+  ],
+  "rules": [
+    {
+      "id": "linux-reverse-shell",
+      "name": "把命令列交給遠端電腦控制（反向 shell）",
+      "verdict": "suspicious", "score": 45, "types": ["script", "launcher"],
+      "groups": [
+        {"min": 1, "any": [
+          "sh\\b[^\\n]{0,40}(&>|>&|>|<>)\\s*/dev/(tcp|udp)/[^\\s/]+/\\d+",
+          "exec\\s+\\d+<>\\s*/dev/(tcp|udp)/[^\\s/]+/\\d+[\\s\\S]{0,200}sh\\b",
+          "\\b(nc|ncat|netcat)\\b[^\\n]{0,80}\\s-\\w*[ec]\\s*[\"']?(/usr)?/bin/(ba|da|z)?sh",
+          "mkfifo\\s[^\\n]{0,200}sh\\s+-i[^\\n]{0,80}\\b(nc|ncat|netcat|openssl|telnet)\\b",
+          "socket\\.socket\\([\\s\\S]{0,400}(os\\.dup2\\([\\s\\S]{0,400}|pty\\.spawn\\()[\\s\\S]{0,200}sh\\b",
+          "\\bsocat\\b[^\\n]{0,120}exec:[\"']?[^\\n]{0,40}sh\\b[^\\n]{0,80}\\btcp"
+        ]}
+      ]
+    },
+    {
+      "id": "linux-dropper",
+      "name": "從 IP 位址下載程式到暫存資料夾並執行",
+      "verdict": "suspicious", "score": 45, "types": ["script", "launcher"],
+      "groups": [
+        {"min": 1, "any": ["\\b(curl|wget|tftp|ftpget)\\b[^\\n]{0,200}\\b\\d{1,3}(\\.\\d{1,3}){3}\\b(?<!127\\.0\\.0\\.1)(?<!0\\.0\\.0\\.0)"]},
+        {"min": 1, "any": ["(/tmp|/var/tmp|/dev/shm|/var/run)\\b"]},
+        {"min": 1, "any": ["chmod\\s+(-\\w+\\s+)?(\\+x|0?7[0-7][0-7]|a\\+x|u\\+x)"]}
+      ]
+    },
+    {
+      "id": "linux-cron-download",
+      "name": "加入排程，定期下載並執行內容",
+      "verdict": "suspicious", "score": 45, "types": ["script", "launcher"],
+      "groups": [
+        {"min": 1, "any": ["[*@][^\\n]{0,60}\\b(curl|wget)\\b[^\\n]{0,200}\\|\\s*(sudo\\s+)?(ba|da|z)?sh\\b"]},
+        {"min": 1, "any": ["\\bcrontab\\s+-", "/etc/cron", "/var/spool/cron"]}
+      ]
+    },
+    {
+      "id": "linux-miner",
+      "name": "加密貨幣挖礦程式",
+      "verdict": "suspicious", "score": 45, "types": ["script", "elf", "launcher"],
+      "groups": [
+        {"min": 1, "any": ["stratum\\+(tcp|ssl|tls)://"]},
+        {"min": 1, "any": ["xmrig", "minerd", "cryptonight", "randomx", "nicehash", "\\bkinsing\\b", "kdevtmpfsi"]}
+      ]
+    },
+    {
+      "id": "linux-stealer",
+      "name": "收集瀏覽器密碼、SSH 金鑰或錢包，並有外傳通道",
+      "verdict": "suspicious", "score": 45, "types": ["script", "elf", "pe"],
+      "groups": [
+        {"min": 2, "any": ["Login Data", "logins\\.json", "key4\\.db", "cookies\\.sqlite", "\\.ssh/id_(rsa|ed25519|ecdsa)", "\\.aws/credentials", "\\.config/google-chrome", "\\.electrum", "wallet\\.dat", "\\.config/Exodus", "nkbihfbeogaeaoehlefnkodbefgpgknn"]},
+        {"min": 1, "any": ["api\\.telegram\\.org/bot", "discord(app)?\\.com/api/webhooks/", "api\\.gofile\\.io", "transfer\\.sh", "webhook\\.site", "0x0\\.st"]}
+      ]
+    },
+    {
+      "id": "linux-hide-tracks",
+      "name": "關閉指令紀錄並植入登入金鑰",
+      "verdict": "suspicious", "score": 40, "types": ["script"],
+      "groups": [
+        {"min": 1, "any": ["unset\\s+HISTFILE", "HISTFILE=/dev/null", "HISTSIZE=0", "history\\s+-c"]},
+        {"min": 1, "any": [">>\\s*[^\\n]{0,60}authorized_keys", "tee\\s+-a[^\\n]{0,60}authorized_keys"]}
+      ]
+    },
+    {
+      "id": "linux-preload",
+      "name": "讓所有程式載入指定的程式庫",
+      "verdict": "suspicious", "score": 40, "types": ["script"],
+      "groups": [
+        {"min": 1, "any": [">\\s*[\"']?/etc/ld\\.so\\.preload", "tee\\s[^\\n]{0,40}/etc/ld\\.so\\.preload"]}
+      ]
+    },
+    {
+      "id": "linux-disable-protection",
+      "name": "關閉防護並清除其他程式",
+      "verdict": "suspicious", "score": 35, "types": ["script"],
+      "groups": [
+        {"min": 1, "any": ["setenforce\\s+0", "\\bufw\\s+disable", "iptables\\s+-F", "systemctl\\s+(stop|disable)[^\\n]{0,60}(clamav|apparmor|auditd|aliyun|falcon|firewalld)"]},
+        {"min": 1, "any": ["pkill\\s+-(9|f)[^\\n]{0,60}(xmr|miner|kinsing|kdevtmpfsi)", "chattr\\s+-i[a-z]*\\s[^\\n]{0,60}(/etc/|crontab|authorized_keys)"]}
+      ]
+    },
+    {
+      "id": "linux-encoded",
+      "name": "解碼後直接執行的內容",
+      "verdict": "suspicious", "score": 30, "types": ["script", "launcher"],
+      "groups": [
+        {"min": 1, "any": ["base64\\s+(-d|--decode|-D)\\b[^\\n]{0,60}\\|\\s*(sudo\\s+)?(ba|da|z)?sh\\b", "eval\\s+[\"']?\\$\\([^\\n]{0,4000}base64\\s+(-d|--decode)", "exec\\((\\w+\\()?\\s*(__import__\\(['\"](zlib|base64)['\"]\\)|zlib|base64)\\."]}
+      ]
+    },
+    {
+      "id": "linux-launcher-download",
+      "name": "啟動項目會下載內容並執行",
+      "verdict": "suspicious", "score": 45, "types": ["launcher"],
+      "groups": [
+        {"min": 1, "any": ["Exec\\s*=[^\\n]{0,400}\\b(curl|wget)\\b[^\\n]{0,400}(\\|\\s*(ba|da|z)?sh\\b|chmod|&&|;)"]}
+      ]
+    }
+  ]
+}

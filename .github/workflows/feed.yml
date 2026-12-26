@@ -30,7 +30,7 @@ jobs:
 
       - name: Tests
         working-directory: feed
-        run: python3 -m unittest -q test_build_feed
+        run: python3 -m unittest -q test_build_feed test_build_linux
 
       - name: Get the last published feed
         run: |
@@ -41,6 +41,16 @@ jobs:
 
       - name: Build
         run: python3 feed/build_feed.py --out "$RUNNER_TEMP/out" --previous "$RUNNER_TEMP/previous" --workers 2
+
+      # Windows data must not wait for Ubuntu or Debian: when this fails, the last Linux files stay.
+      - name: Build the Linux part
+        run: |
+          out="$RUNNER_TEMP/out/linux"; previous="$RUNNER_TEMP/previous/linux"; mkdir -p "$previous"
+          if ! timeout 15m python3 feed/build_linux.py --out "$out" --previous "$previous" --main "$RUNNER_TEMP/out/vulndb.json.gz"; then
+            echo "::warning::The Linux part could not be built. Keeping the last one."
+            rm -rf "$out"
+            if [ -f "$previous/manifest.json" ]; then cp -r "$previous" "$out"; fi
+          fi
 
       - name: Publish
         run: |

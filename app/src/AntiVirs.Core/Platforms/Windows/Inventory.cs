@@ -2,10 +2,6 @@ using Microsoft.Win32;
 
 namespace AntiVirs.Core.Vulnerabilities;
 
-public sealed record InstalledSoftware(string Name, string Version, string Publisher);
-
-public sealed record WindowsVersion(string Key, string Label, string Build);
-
 /// <summary>Reads what is installed from the registry. The list stays in memory on this PC.</summary>
 public static class Inventory
 {

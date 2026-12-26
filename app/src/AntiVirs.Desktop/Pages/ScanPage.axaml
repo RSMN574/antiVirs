@@ -1,0 +1,46 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:s="using:AntiVirs.Core.Scanning" x:Class="AntiVirs.Desktop.Pages.ScanPage">
+    <Grid Margin="28,24,28,20" RowDefinitions="Auto,Auto,Auto,*,Auto">
+        <TextBlock Text="掃描" Classes="title" />
+        <WrapPanel Name="Modes" Grid.Row="1" Margin="0,14,0,0">
+            <Button Content="快速掃描" Classes="accent" Click="Quick" Margin="0,0,8,8" ToolTip.Tip="下載、桌面、暫存、開機程式與執行中的程式" />
+            <Button Content="完整掃描" Click="Full" Margin="0,0,8,8" ToolTip.Tip="所有本機磁碟，可能需要數小時" />
+            <Button Content="選擇資料夾…" Click="Folder" Margin="0,0,8,8" />
+            <Button Content="選擇檔案…" Click="PickFile" Margin="0,0,8,8" />
+        </WrapPanel>
+        <Border Name="ProgressPanel" Grid.Row="2" Classes="panel" Margin="0,8,0,0" IsVisible="False">
+            <StackPanel>
+                <DockPanel>
+                    <Button Name="StopButton" DockPanel.Dock="Right" Content="停止" Click="Stop" VerticalAlignment="Top" Margin="12,0,0,0" />
+                    <TextBlock Name="ProgressText" Classes="strong" TextWrapping="Wrap" VerticalAlignment="Center" />
+                </DockPanel>
+                <ProgressBar Name="Bar" IsIndeterminate="True" Margin="0,12,0,8" AutomationProperties.Name="掃描進度" />
+                <TextBlock Name="CurrentFile" Classes="muted small" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+        </Border>
+        <Panel Grid.Row="3" Margin="0,18,0,0">
+            <ListBox Name="Results" Classes="list" SelectionMode="Multiple" SelectionChanged="Selected" AutomationProperties.Name="掃描結果">
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="s:Detection">
+                        <Grid Margin="0,4" ColumnDefinitions="58,*">
+                            <Border Classes="tag" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="0,2,0,0" Background="{Binding Verdict, Converter={StaticResource SeverityBrush}}">
+                                <TextBlock Text="{Binding Verdict, Converter={StaticResource Text}}" />
+                            </Border>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock TextWrapping="Wrap"><Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold" /><Run Text="  " /><Run Text="{Binding Source, Mode=OneWay}" Foreground="{DynamicResource Muted}" /></TextBlock>
+                                <TextBlock Text="{Binding DisplayPath, Mode=OneWay}" TextWrapping="Wrap" Margin="0,2" />
+                                <TextBlock Text="{Binding Reasons, Converter={StaticResource Text}}" Classes="muted small" />
+                            </StackPanel>
+                        </Grid>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+            <TextBlock Name="Empty" Classes="muted" MaxWidth="520" HorizontalAlignment="Left" VerticalAlignment="Top" />
+        </Panel>
+        <WrapPanel Name="Actions" Grid.Row="4" Margin="0,12,0,0">
+            <Button Name="QuarantineButton" Content="隔離選取的檔案" Classes="accent" Click="QuarantineSelected" Margin="0,0,8,0" />
+            <Button Name="TrustButton" Content="信任" Click="Trust" Margin="0,0,8,0" ToolTip.Tip="以後不再回報內容相同的檔案" />
+            <Button Name="ShowButton" Content="開啟檔案位置" Click="ShowFile" Margin="0,0,8,0" />
+            <Button Name="IgnoreButton" Content="從清單移除" Click="Ignore" ToolTip.Tip="檔案不變，下次掃描仍會回報" />
+        </WrapPanel>
+    </Grid>
+</UserControl>

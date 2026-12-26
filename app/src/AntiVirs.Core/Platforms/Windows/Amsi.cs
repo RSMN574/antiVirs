@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 namespace AntiVirs.Core.Scanning;
 
 /// <summary>Asks the antivirus engine that is active in Windows (normally Defender) about a block of data.</summary>
-public sealed partial class Amsi : IDisposable
+public sealed partial class Amsi : IContentEngine
 {
     private nint context;
 

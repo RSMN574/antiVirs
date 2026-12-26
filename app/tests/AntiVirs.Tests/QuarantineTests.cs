@@ -122,7 +122,7 @@ public sealed class QuarantineTests : IDisposable
             Assert.Equal(QuarantineStatus.InUse, result.Status);
             // Another scanner on the PC may be reading the new file at the same time. Never stop that one.
             var user = Assert.Single(result.Users!, u => u.ProcessId == process.Id);
-            Assert.Equal((process.Id, "running.exe", false), (user.ProcessId, user.Name, user.IsWindows));
+            Assert.Equal((process.Id, "running.exe", false), (user.ProcessId, user.Name, user.IsSystem));
             Assert.True(File.Exists(path));
             Assert.Empty(store.Items());
 

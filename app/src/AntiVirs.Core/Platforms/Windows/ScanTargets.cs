@@ -1,15 +1,11 @@
 using System.Diagnostics;
+using System.IO.Enumeration;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using AntiVirs.Core.Storage;
 using Microsoft.Win32;
 
 namespace AntiVirs.Core.Scanning;
-
-public sealed record AutostartEntry(string Location, string Name, string Command)
-{
-    public string? Program => ScanTargets.ProgramFromCommand(Command);
-}
 
 public static partial class ScanTargets
 {
@@ -45,6 +41,12 @@ public static partial class ScanTargets
 
     public static IReadOnlyList<string> FixedDrives() =>
         [.. DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed && d.IsReady).Select(d => d.RootDirectory.FullName)];
+
+    /// <summary>OneDrive folders are reparse points too, but only real links have a target.</summary>
+    internal static bool Enter(ref FileSystemEntry folder) =>
+        (folder.Attributes & FileAttributes.ReparsePoint) == 0 || folder.ToFileSystemInfo().LinkTarget is null;
+
+    internal static bool Include(ref FileSystemEntry file) => true;
 
     public static IEnumerable<string> RunningPrograms()
     {

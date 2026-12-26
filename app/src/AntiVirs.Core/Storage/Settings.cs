@@ -22,7 +22,7 @@ public sealed class Settings
     /// <summary>Programs the user does not want upload reports about.</summary>
     public List<string> TrustedUploaders { get; set; } = [];
 
-    /// <summary>abuse.ch Auth-Key, encrypted with DPAPI for this Windows user.</summary>
+    /// <summary>abuse.ch Auth-Key, stored through <see cref="UserSecret"/>.</summary>
     public string? ProtectedAbuseChKey { get; set; }
 
     [JsonIgnore]
@@ -30,14 +30,14 @@ public sealed class Settings
 
     public void SetAbuseChKey(string? key) => ProtectedAbuseChKey = string.IsNullOrWhiteSpace(key)
         ? null
-        : Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(key.Trim()), null, DataProtectionScope.CurrentUser));
+        : Convert.ToBase64String(UserSecret.Protect(Encoding.UTF8.GetBytes(key.Trim())));
 
     public string? GetAbuseChKey()
     {
         if (!HasAbuseChKey) return null;
         try
         {
-            return Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(ProtectedAbuseChKey!), null, DataProtectionScope.CurrentUser));
+            return Encoding.UTF8.GetString(UserSecret.Unprotect(Convert.FromBase64String(ProtectedAbuseChKey!)));
         }
         catch (Exception e) when (e is CryptographicException or FormatException) { return null; }
     }

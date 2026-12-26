@@ -18,12 +18,12 @@ public sealed class AppData
     public AppData(string root)
     {
         Root = Path.GetFullPath(root);
-        Directory.CreateDirectory(Root);
+        CreatePrivateFolder(Root);
     }
 
     public static AppData Default() => new(Environment.GetEnvironmentVariable("ANTIVIRS_DATA") is { Length: > 0 } custom
         ? custom
-        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "antiVirs"));
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify), "antiVirs"));
 
     public string Root { get; }
     public string FeedDirectory => Path.Combine(Root, "feed");
@@ -34,6 +34,23 @@ public sealed class AppData
     public string MalwareHashFile => Path.Combine(Root, "malware-hashes.txt");
     public string LogFile => Path.Combine(Root, "app.log");
 
+    /// <summary>A folder only this user can open. On Windows the user profile already takes care of that.</summary>
+    public static void CreatePrivateFolder(string path)
+    {
+        if (OperatingSystem.IsWindows()) { Directory.CreateDirectory(path); return; }
+        const UnixFileMode mine = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
+        Directory.CreateDirectory(path, mine);
+        if (File.GetUnixFileMode(path) != mine) File.SetUnixFileMode(path, mine);
+    }
+
+    /// <summary>A new file only this user can read.</summary>
+    public static FileStream CreatePrivateFile(string path)
+    {
+        var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None };
+        if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        return new FileStream(path, options);
+    }
+
     /// <summary>Write to a temporary file and swap it in, so a crash never leaves half a file.</summary>
     public static void WriteAtomic(string path, ReadOnlySpan<byte> data)
     {
@@ -41,7 +58,7 @@ public sealed class AppData
         var temp = path + "." + Guid.NewGuid().ToString("N")[..8] + ".tmp";
         try
         {
-            using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write))
+            using (var stream = CreatePrivateFile(temp))
             {
                 stream.Write(data);
                 stream.Flush(flushToDisk: true);

@@ -1,14 +1,16 @@
+using AntiVirs.Core.Storage;
+
 namespace AntiVirs.Core.Privacy;
 
 public enum PrivacyLevel { Notice, Warning }
 
 /// <param name="Files">Names of the documents that were read, newest first. Kept in memory only.</param>
 public sealed record UploadFinding(
-    string Program, string Name, string Signer, bool Trusted, int Documents, IReadOnlyList<string> Files, bool BrowserSecrets,
+    string Program, string Name, string Signer, bool Trusted, int Documents, IReadOnlyList<string> Files, bool Secrets,
     long Sent, PrivacyLevel Level, DateTimeOffset Time)
 {
-    public string Title => BrowserSecrets
-        ? $"{Name} 讀取了瀏覽器的密碼或 Cookie 檔案"
+    public string Title => Secrets
+        ? $"{Name} 讀取了{DocumentRules.SecretNames}"
         : $"{Name} 讀取 {Documents} 份文件，同期間上傳 {Size(Sent)}";
 
     private static string Size(long bytes) => bytes >= 1 << 20 ? $"{bytes / 1048576.0:0.0} MB" : $"{Math.Max(1, bytes / 1024)} KB";
@@ -28,13 +30,16 @@ public sealed class UploadAnalysis(Func<string, ProgramTrust> trustOf)
 
     private sealed class Activity
     {
-        public readonly Dictionary<string, DateTimeOffset> Documents = new(StringComparer.OrdinalIgnoreCase);
+        /// <summary>A document that stays open is seen again at every look, so both times are needed.</summary>
+        public readonly Dictionary<string, (DateTimeOffset First, DateTimeOffset Last)> Documents = new(PathRules.Comparer);
         public readonly List<(DateTimeOffset Time, long Bytes)> Sent = [];
+        /// <summary>What is sent after the first document must not be added to what was sent before it.</summary>
+        public bool Separate;
         public DateTimeOffset? Secrets;
         public UploadFinding? Reported;
     }
 
-    private readonly Dictionary<string, Activity> programs = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, Activity> programs = new(PathRules.Comparer);
     private readonly Lock gate = new();
 
     public void Read(string program, string file, DateTimeOffset now)
@@ -44,8 +49,13 @@ public sealed class UploadAnalysis(Func<string, ProgramTrust> trustOf)
         lock (gate)
         {
             var activity = Get(program);
-            if (interest == FileInterest.BrowserSecret) activity.Secrets = now;
-            else if (activity.Documents.Count < 5000 || activity.Documents.ContainsKey(file)) activity.Documents[file] = now;
+            if (interest == FileInterest.Secret) activity.Secrets = now;
+            else if (activity.Documents.TryGetValue(file, out var seen)) activity.Documents[file] = (seen.First, now);
+            else if (activity.Documents.Count < 5000)
+            {
+                activity.Separate |= activity.Documents.Count == 0;
+                activity.Documents[file] = (now, now);
+            }
         }
     }
 
@@ -53,10 +63,12 @@ public sealed class UploadAnalysis(Func<string, ProgramTrust> trustOf)
     {
         lock (gate)
         {
-            var sent = Get(program).Sent;
+            var activity = Get(program);
+            var sent = activity.Sent;
             // One entry for each few seconds is enough, however many packets there are.
-            if (sent.Count > 0 && now - sent[^1].Time < TimeSpan.FromSeconds(5)) sent[^1] = (sent[^1].Time, sent[^1].Bytes + bytes);
+            if (!activity.Separate && sent.Count > 0 && now - sent[^1].Time < TimeSpan.FromSeconds(5)) sent[^1] = (sent[^1].Time, sent[^1].Bytes + bytes);
             else sent.Add((now, bytes));
+            activity.Separate = false;
         }
     }
 
@@ -71,7 +83,7 @@ public sealed class UploadAnalysis(Func<string, ProgramTrust> trustOf)
             foreach (var (program, activity) in programs.ToList())
             {
                 var since = now - Window;
-                foreach (var old in activity.Documents.Where(d => d.Value < since).Select(d => d.Key).ToList()) activity.Documents.Remove(old);
+                foreach (var old in activity.Documents.Where(d => d.Value.Last < since).Select(d => d.Key).ToList()) activity.Documents.Remove(old);
                 activity.Sent.RemoveAll(s => s.Time < since);
                 if (activity.Secrets < since) activity.Secrets = null;
                 if (activity.Documents.Count == 0 && activity.Sent.Count == 0 && activity.Secrets is null)
@@ -80,7 +92,7 @@ public sealed class UploadAnalysis(Func<string, ProgramTrust> trustOf)
                     continue;
                 }
                 // Data sent before the first document was read cannot contain it. The counters lag a little.
-                var firstRead = activity.Documents.Count > 0 ? activity.Documents.Values.Min() : now;
+                var firstRead = activity.Documents.Count > 0 ? activity.Documents.Values.Min(d => d.First) : now;
                 var bytes = activity.Sent.Where(s => s.Time >= firstRead).Sum(s => s.Bytes);
                 if (activity.Secrets is null && (activity.Documents.Count == 0 || bytes < WarningBytes)) continue;
 
@@ -91,8 +103,8 @@ public sealed class UploadAnalysis(Func<string, ProgramTrust> trustOf)
                     : bytes >= NoticeBytes ? PrivacyLevel.Notice : (PrivacyLevel?)null;
                 if (level is null) continue;
                 var finding = new UploadFinding(program, trust.Name, trust.Signer, trust.Trusted, activity.Documents.Count,
-                    [.. activity.Documents.OrderByDescending(d => d.Value).Take(50).Select(d => d.Key)], activity.Secrets is not null, bytes, level.Value, now);
-                if (activity.Reported is { } before && before.Level >= finding.Level && before.BrowserSecrets == finding.BrowserSecrets
+                    [.. activity.Documents.OrderByDescending(d => d.Value.Last).Take(50).Select(d => d.Key)], activity.Secrets is not null, bytes, level.Value, now);
+                if (activity.Reported is { } before && before.Level >= finding.Level && before.Secrets == finding.Secrets
                     && finding.Documents <= before.Documents && finding.Sent < before.Sent * 2) continue;
                 activity.Reported = finding;
                 findings.Add(finding);
