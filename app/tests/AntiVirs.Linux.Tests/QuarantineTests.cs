@@ -86,8 +86,9 @@ public sealed class LinuxQuarantineTests : IDisposable
     [Fact]
     public async Task RunningProgramIsStoppedOnlyAfterConsent()
     {
-        var path = box.Executable("running", Linux.Program);
-        using var process = Process.Start(path, "60")!;
+        // Not a copy of sleep: where one program provides all of coreutils, it does nothing under another name.
+        var path = box.Executable("running", File.ReadAllBytes("/bin/bash"));
+        using var process = Process.Start(new ProcessStartInfo(path, ["-c", "read x"]) { RedirectStandardInput = true })!;
         try
         {
             Assert.True(await Linux.Until(() => ScanTargets.ProcessPath(process.Id) == path));

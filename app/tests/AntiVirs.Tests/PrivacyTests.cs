@@ -126,6 +126,28 @@ public sealed class UploadAnalysisTests
         Assert.Empty(analysis.Evaluate(T0.AddMinutes(11)));
     }
 
+    /// <summary>Open files are looked at again and again. What was sent since the first look counts, not since the last.</summary>
+    [Fact]
+    public void DocumentsThatStayOpenCountFromTheFirstLook()
+    {
+        for (var second = 0; second < 30; second++)
+        {
+            ReadDocuments(@"D:\odd.exe", 6, T0.AddSeconds(second));
+            analysis.Sent(@"D:\odd.exe", 1000, T0.AddSeconds(second));
+        }
+        Assert.Equal((PrivacyLevel.Warning, 30_000L), Assert.Single(analysis.Evaluate(T0.AddSeconds(30))) is var f ? (f.Level, f.Sent) : default);
+    }
+
+    /// <summary>Opening a connection counts as one byte, often just before the documents are seen.</summary>
+    [Fact]
+    public void DataSentRightAfterReadingIsNotAddedToWhatWasSentBefore()
+    {
+        analysis.Sent(@"D:\odd.exe", 1, T0);
+        ReadDocuments(@"D:\odd.exe", 6, T0.AddSeconds(1));
+        analysis.Sent(@"D:\odd.exe", 60_000, T0.AddSeconds(2));
+        Assert.Equal(60_000, Assert.Single(analysis.Evaluate(T0.AddSeconds(2))).Sent);
+    }
+
     [Fact]
     public void CountersOnlyGiveWhatWasAdded() =>
         Assert.Equal(new() { ["a"] = 5, ["new"] = 7 }, UploadCounter.Difference(new() { ["a"] = 10, ["same"] = 3, ["reset"] = 9 },

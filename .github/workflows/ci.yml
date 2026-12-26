@@ -64,7 +64,10 @@ jobs:
           dotnet build app/src/AntiVirs.Cli --nologo
 
       - name: Tests
-        run: bash app/tests/run-linux-tests.sh
+        # Ubuntu keeps ordinary users from making the namespace in which one test runs with few inotify watches.
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          bash app/tests/run-linux-tests.sh
 
       - name: Build the packages
         run: |

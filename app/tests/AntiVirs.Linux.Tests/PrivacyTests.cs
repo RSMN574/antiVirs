@@ -76,6 +76,7 @@ public sealed class LinuxPrivacyTests : IDisposable
         monitor.Start();
         var script = $"cd '{documents.FullName}'; for i in 0 1 2 3 4 5; do eval \"exec 1$i<$i.docx\"; done; exec 3>/dev/tcp/{listener.LocalEndpoint.ToString()!.Replace(':', '/')}; sleep 3; "
             + "for n in {1..40}; do printf '%08192d' 0 >&3; done; sleep 60; true";              // without "true", bash would turn into sleep
+        await Task.Delay(1500);                                             // the monitor is running before the connection opens, as in real life
         using var process = Process.Start(new ProcessStartInfo(program, ["-c", script]))!;
         try
         {

@@ -20,9 +20,10 @@ public sealed class LinuxScannerTests : IDisposable
     [Fact]
     public void InstalledProgramIsKnownByItsPackage()
     {
-        var info = FileTrust.Check("/usr/bin/sleep");
-        Assert.Equal((SignatureState.Packaged, "coreutils"), (info.State, info.Signer));
-        Assert.Equal(SignatureState.Packaged, FileTrust.Check("/bin/sleep").State);
+        var info = FileTrust.Check("/usr/bin/bash");
+        Assert.Equal((SignatureState.Packaged, "bash"), (info.State, info.Signer));
+        Assert.Equal(SignatureState.Packaged, FileTrust.Check("/bin/bash").State);
+        Assert.Equal(SignatureState.Packaged, FileTrust.Check("/usr/bin/sleep").State);         // a link on some systems
         Assert.Equal(SignatureState.Unsigned, FileTrust.Check(box.Executable("sleep", Linux.Program)).State);
     }
 
