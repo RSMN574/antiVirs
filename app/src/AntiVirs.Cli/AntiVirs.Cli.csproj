@@ -6,6 +6,7 @@
     <OutputType>Exe</OutputType>
     <AssemblyName>antivirs-cli</AssemblyName>
     <RootNamespace>AntiVirs.Cli</RootNamespace>
+    <InvariantGlobalization Condition="!$(TargetFramework.Contains('windows'))">true</InvariantGlobalization>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\AntiVirs.Core\AntiVirs.Core.csproj" />
