@@ -1,6 +1,7 @@
 # antiVirs Linux 版：設計
 
-狀態：**等待審閱**。做法與平台順序（Linux → Android → macOS → iOS）已於 2026-12-26 由擁有者選定。
+狀態：擁有者於 2026-12-26 核准（「可以，開始開發」）。平台順序：Linux → Android → macOS → iOS。
+開發開始後，擁有者要求加入 SSH 登入檢查（見「SSH 登入檢查」）。
 
 ## 目的
 
@@ -54,17 +55,18 @@
 ## 架構
 
 ```
-AntiVirs.Core      共用：掃描流程、規則、壓縮檔、漏洞比對、上傳分析、更新、隔離格式、程式狀態
-AntiVirs.Windows   現有的 Windows 專用程式碼搬到這裡
-AntiVirs.Linux     Linux 專用程式碼
-AntiVirs.App       Windows 介面（WPF，不改畫面）
-AntiVirs.Desktop   Linux 介面（Avalonia 12），之後 macOS 版沿用
-AntiVirs.Cli       兩個平台都能建置
+AntiVirs.Core                     共用：掃描流程、規則、壓縮檔、漏洞比對、上傳分析、更新、隔離格式、程式狀態
+AntiVirs.Core/Platforms/Windows   Windows 專用程式碼，只編入 net10.0-windows
+AntiVirs.Core/Platforms/Linux     Linux 專用程式碼，只編入 net10.0
+AntiVirs.App                      Windows 介面（WPF，不改畫面）
+AntiVirs.Desktop                  Linux 介面（Avalonia 12），之後 macOS 版沿用
+AntiVirs.Cli                      兩個平台都能建置
 ```
 
-Core 改為 `net10.0`，只透過下列介面使用系統功能，每個平台各實作一次：
+Core 同時建置兩個目標。同一個類別在兩個資料夾各有一份實作，由編譯器確認兩邊都齊全。原本打算用介面加上三個專案，
+改用這個做法是因為 Windows 的程式碼只需要搬位置，風險較小，也不需要在執行時選擇平台。
 
-| 介面 | Windows | Linux |
+| 系統功能 | Windows | Linux |
 |---|---|---|
 | 檔案可信度 | Authenticode 簽章 | 是否屬於 dpkg 套件，且內容與套件紀錄相同 |
 | 外部引擎 | AMSI、Defender | ClamAV（選用） |
@@ -126,8 +128,7 @@ Core 改為 `net10.0`，只透過下列介面使用系統功能，每個平台�
 | 發行版 | 來源 | 大小 |
 |---|---|---|
 | Ubuntu | Canonical OVAL（USN），每個版本一份 | 0.1–2.3 MB |
-| Debian | Debian OVAL，每個版本一份 | 11–12 MB |
-| Kali（參考） | Debian 安全追蹤資料中的 sid | 105 MB，只在 GitHub 上處理 |
+| Debian、Kali（參考，用 sid） | Debian 安全追蹤資料，一份涵蓋所有版本 | 105 MB，壓縮傳輸 18 MB，只在 GitHub 上處理 |
 
 - `feed/build_linux.py` 在 GitHub 上整理成 `linux/<發行版>-<版本>.json.gz`，並加上 KEV、EPSS 與 CVSS。程式只下載自己需要的那一份。
 - 排序與 Windows 版相同：已遭利用 → 利用機率 → 嚴重程度。以套件來源合併顯示，例如 `openssl` 的多個套件算一項。
@@ -139,6 +140,16 @@ Core 改為 `net10.0`，只透過下列介面使用系統功能，每個平台�
 - 套件清單只在本機比對，不上傳。
 
 Linux 資料的建置與 Windows 分開：任何一邊失敗，另一邊照常發佈。Linux 使用自己的 `linux/manifest.json`。
+
+## SSH 登入檢查（命令列）
+
+`antivirs-cli ssh` 列出曾用 SSH 登入這台主機的 IP：成功與失敗次數、帳號、登入方式、最近時間，以及目前還連著的連線。
+
+- 你先用 `ssh trust <IP 或網段>` 登記自己的 IP。成功登入但不在清單內的 IP 會特別標示，結束代碼為 2，方便排程使用。
+- 同一個 IP 先失敗很多次再成功，會另外警告。
+- 來源：目前的登入工作階段、systemd journal、`/var/log/auth.log`；Windows 是 OpenSSH 事件紀錄。只讀取，不寫入。
+- 沒有權限讀紀錄時會明說，**不會**顯示成「沒有人登入」。紀錄可能被輪替或被入侵者刪除，也會提醒。
+- 不連線查詢 IP 的位置或信譽，所以不會洩漏任何 IP。
 
 ## 隱私監控
 
