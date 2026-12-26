@@ -1,0 +1,33 @@
+{
+ "schema": 1,
+ "generated": "2026-12-26T08:39:33Z",
+ "counts": {
+  "cves": 72848,
+  "kev": 1867,
+  "products": 2806
+ },
+ "sources": {
+  "nvdFull": "2026-12-25T07:16:10Z",
+  "cveOrgDay": "2026-12-26",
+  "nvdMeta": "lastModifiedDate:2026-12-26T01:00:06-05:00\r\nsize:46041601\r\nzipSize:3784362\r\ngzSize:3784218\r\nsha256:2CE3EA3CBB8A9B9FB73CCABFCD6E7F7DA6D5DEEFE9BD90908672AE1F1D35A04A",
+  "nvd": "2026-12-26T01:00:06-05:00",
+  "cveOrg": "0800Z",
+  "kev": "2026.12.23",
+  "epss": "2026-12-25",
+  "catalog": "16e7986f3c39f675df36a119f1a4bc109a9a291444fc3d898dc7a318f1bd26c4"
+ },
+ "files": {
+  "vulndb.json.gz": {
+   "sha256": "4c382fe16be9d1ff9b0bb2736e366c7adb3a26db1318cd57fbc6d9e3298cdf2a",
+   "size": 3808733
+  },
+  "catalog.json": {
+   "sha256": "16e7986f3c39f675df36a119f1a4bc109a9a291444fc3d898dc7a318f1bd26c4",
+   "size": 16308
+  },
+  "rules.json": {
+   "sha256": "13b6fe88e6788a979bca3f40296661768bfc7083edfbab5c9b4c368a18c466e4",
+   "size": 3512
+  }
+ }
+}
