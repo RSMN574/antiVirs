@@ -125,7 +125,8 @@ public sealed partial class LinuxVulnerabilities
     {
         if (installed.FirstOrDefault(p => p.Name == "linux-image-" + release || p.Name == "linux-image-unsigned-" + release) is not { } running) return false;
         var newest = installed.Where(p => p.Name.StartsWith("linux-image-", StringComparison.Ordinal) && p.Name.Length > 12 && char.IsAsciiDigit(p.Name[12]))
-            .Select(p => p.SourceVersion).Aggregate(running.SourceVersion, (a, b) => DebianVersion.Compare(b, a) > 0 ? b : a);
+            .Select(p => p.Version).Aggregate(running.Version, (a, b) => DebianVersion.Compare(b, a) > 0 ? b : a);
+        // The signed image is built from "linux-signed-amd64 (6.12.57+1)". Only its own version, 6.12.57-1, is written like the fixes.
         var hit = new Hit { Version = release, Pro = false };
         hit.Packages.Add(running.Name);
         void Add(string version, string[] cves)
@@ -134,7 +135,7 @@ public sealed partial class LinuxVulnerabilities
             if (hit.Fixed.Length == 0 || DebianVersion.Compare(version, hit.Fixed) > 0) hit.Fixed = version;
         }
         foreach (var fix in file.Fixes)
-            if (fix is { Source: "linux", Binaries: null } && DebianVersion.Compare(running.SourceVersion, fix.Version) < 0) Add(fix.Version, fix.Cves);
+            if (fix is { Source: "linux", Binaries: null } && DebianVersion.Compare(running.Version, fix.Version) < 0) Add(fix.Version, fix.Cves);
         var number = KernelNumber().Match(release).Value;
         var fromReleases = false;
         foreach (var kernel in file.Kernels ?? [])

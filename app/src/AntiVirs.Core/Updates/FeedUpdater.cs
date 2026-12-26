@@ -8,7 +8,7 @@ namespace AntiVirs.Core.Updates;
 
 public sealed record FeedFile(string Sha256, long Size);
 public sealed record FeedCounts(int Cves, int Kev, int Products);
-public sealed record FeedSources(string? Nvd, string? CveOrgDay, string? CveOrg, string? Kev, string? Epss);
+public sealed record FeedSources(string? Nvd, string? CveOrgDay, string? CveOrg, string? Kev, string? Epss, string? Linux = null);
 public sealed record FeedManifest(int Schema, DateTimeOffset Generated, FeedCounts Counts, FeedSources Sources, Dictionary<string, FeedFile> Files);
 
 public sealed record UpdateResult(bool Ok, bool Changed, string Message);
