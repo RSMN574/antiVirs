@@ -31,7 +31,7 @@
 到 [Releases](https://github.com/RSMN574/antiVirs/releases/latest) 下載：
 
 - **Windows 10 / 11**：解壓縮後執行 `antiVirs.exe`。不需要安裝，也不需要系統管理員權限。
-- **Debian、Ubuntu 與衍生版**：`sudo apt install ./antivirs_*_amd64.deb`（ARM 電腦用 `_arm64.deb`），再從選單開啟 antiVirs。
+- **Debian、Ubuntu 與衍生版**：[用 apt 安裝](#用-apt-安裝)，可以選桌面程式或只裝命令列。
 - **其他 Linux 發行版**：解開 `.tar.gz`，執行 `./antivirs`。與 Windows 版的差異見 [Linux 版](#linux-版)。
 
 > 程式沒有程式碼簽章，所以 Windows SmartScreen 會跳出警告。你可以比對發佈頁上的 SHA-256，或[自己編譯](#編譯桌面程式)。
@@ -46,6 +46,26 @@
 
 ## Linux 版
 
+### 用 apt 安裝
+
+適用於 Debian 12 以上、Ubuntu 22.04 以上與衍生版，x64 和 ARM 都可以。先加入來源，只需要做一次：
+
+```bash
+sudo curl -fsSLo /etc/apt/sources.list.d/antivirs.sources https://rsmn574.github.io/antiVirs/apt/antivirs.sources
+sudo apt update
+```
+
+再選一種安裝。之後的更新會跟著 `sudo apt upgrade` 一起安裝。
+
+```bash
+sudo apt install antivirs        # 桌面程式，已包含命令列
+sudo apt install antivirs-cli    # 只有命令列，適合伺服器
+```
+
+完整移除：`sudo apt purge antivirs antivirs-cli`，再執行 `sudo rm /etc/apt/sources.list.d/antivirs.sources`。來源有簽章，而且它的金鑰只用來信任這個來源。不想加入來源的話，也可以到 [Releases](https://github.com/RSMN574/antiVirs/releases/latest) 下載兩個 `.deb`，執行 `sudo apt install ./antivirs*.deb`。
+
+### 與 Windows 版的差異
+
 同樣有六個頁面，差異如下：
 
 - **掃描**：特徵碼、Linux 惡意程式的內容規則、行為特徵。有安裝 ClamAV 時可以一起使用。內容與已安裝套件相同的檔案，只比對特徵碼和規則。
@@ -58,7 +78,7 @@
 
 ## 命令列
 
-`antivirs-cli`（Linux）或 `antivirs-cli.exe`（Windows）不需要桌面就能做同樣的檢查。它只回報，不會移動或刪除檔案。
+`antivirs-cli`（[Linux](#用-apt-安裝)）或 `antivirs-cli.exe`（在 Windows 下載檔裡）不需要桌面就能做同樣的檢查。它只回報，不會移動或刪除檔案。
 
 | 指令 | |
 |---|---|

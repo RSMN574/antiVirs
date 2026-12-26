@@ -1,0 +1,104 @@
+# Publishes the apt repository at https://rsmn574.github.io/antiVirs/apt when a release is published.
+# It holds the .deb files of the newest releases, which stay below the limits of GitHub Pages.
+name: apt repository
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apt
+  cancel-in-progress: false
+
+env:
+  ADDRESS: https://rsmn574.github.io/antiVirs/apt
+  KEEP: 3
+
+jobs:
+  publish:
+    if: github.repository == 'RSMN574/antiVirs'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages            # holds the signing key; only main and version tags may use it
+      url: ${{ env.ADDRESS }}
+    outputs:
+      version: ${{ steps.packages.outputs.version }}
+      release: ${{ steps.repository.outputs.release }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+
+      - name: Get the packages of the newest releases
+        id: packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir debs
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=30" --jq '.[] | select((.draft or .prerelease) | not) | select(any(.assets[]; .name | endswith(".deb"))) | .tag_name' > tags
+          for tag in $(sort -rV tags | head -n "$KEEP"); do
+            gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir debs --pattern '*.deb' --pattern '*.deb.sha256'
+          done
+          cd debs; sha256sum -c ./*.sha256; rm ./*.sha256; ls -l
+          version="$(sort -rV ../tags | head -n 1)"; echo "version=${version#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Build and sign
+        id: repository
+        env:
+          KEY: ${{ secrets.APT_SIGNING_KEY }}
+        run: |
+          sudo apt-get update -qq; sudo apt-get install -y -qq apt-utils > /dev/null
+          export GNUPGHOME="$RUNNER_TEMP/key"; mkdir -m 700 "$GNUPGHOME"
+          trap 'gpgconf --kill all; rm -rf "$GNUPGHOME"' EXIT
+          [ -n "$KEY" ] || { echo "::error::The secret APT_SIGNING_KEY is missing. See app/apt/README.md."; exit 1; }
+          gpg --batch --quiet --import <<< "$KEY"
+          bash app/apt/build-repo.sh debs site/apt "$ADDRESS"
+          # Computers trust the public key in this repository. A different one would lock them out.
+          gpg --show-keys --with-colons app/apt/antivirs.asc | grep '^fpr' > expected
+          gpg --show-keys --with-colons site/apt/antivirs.asc | grep '^fpr' | diff expected -
+          echo "release=$(sha256sum < site/apt/dists/stable/InRelease | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+      - uses: actions/deploy-pages@v5
+
+  # From the outside, with the commands of the README.
+  install:
+    needs: publish
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-latest, image: "debian:12" }
+          - { runner: ubuntu-latest, image: "debian:13" }
+          - { runner: ubuntu-latest, image: "ubuntu:22.04" }
+          - { runner: ubuntu-latest, image: "ubuntu:26.04" }
+          - { runner: ubuntu-24.04-arm, image: "ubuntu:24.04" }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+
+      - name: Wait until the new repository is online
+        run: |
+          for _ in $(seq 60); do
+            [ "$(curl -fsSL "$ADDRESS/dists/stable/InRelease" | sha256sum | cut -d' ' -f1)" = "${{ needs.publish.outputs.release }}" ] && exit 0
+            sleep 15
+          done
+          echo "::error::The published repository did not appear within 15 minutes."; exit 1
+
+      - name: Install with apt in a clean ${{ matrix.image }}
+        run: docker run --rm -v "$PWD:/repo:ro" ${{ matrix.image }} bash /repo/app/tests/test-package.sh "$ADDRESS/antivirs.sources" "${{ needs.publish.outputs.version }}"
