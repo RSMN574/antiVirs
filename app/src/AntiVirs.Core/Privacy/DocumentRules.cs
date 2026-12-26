@@ -27,6 +27,13 @@ public static partial class DocumentRules
         if (!Documents.Contains(Path.GetExtension(file)) || PathRules.IsSystemPath(file)) return FileInterest.None;
         if (NotPersonal.Any(p => file.Contains(p, PathRules.Comparison))) return FileInterest.None;
         var folderOfProgram = Path.GetDirectoryName(program);               // a program's own readme or word list
-        return folderOfProgram is { Length: > 3 } && PathRules.IsUnder(file, folderOfProgram) ? FileInterest.None : FileInterest.Document;
+        return folderOfProgram is { Length: > 3 } && !IsShared(folderOfProgram) && PathRules.IsUnder(file, folderOfProgram) ? FileInterest.None : FileInterest.Document;
     }
+
+    private static readonly HashSet<string> SharedFolders = new([.. new[] { Environment.SpecialFolder.UserProfile, Environment.SpecialFolder.DesktopDirectory, Environment.SpecialFolder.MyDocuments }
+        .Select(Environment.GetFolderPath), Path.TrimEndingDirectorySeparator(Path.GetTempPath())], PathRules.Comparer);
+
+    /// <summary>Home, desktop, downloads and the like. What lies there does not belong to a program just because it was put there too.</summary>
+    private static bool IsShared(string folder) => SharedFolders.Contains(folder) || Path.GetFileName(folder) is "Desktop" or "Documents" or "Downloads"
+        || Path.GetFileName(Path.GetDirectoryName(folder)) is "Users" or "home";
 }

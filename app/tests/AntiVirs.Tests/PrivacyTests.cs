@@ -56,6 +56,8 @@ public sealed class DocumentRuleTests
     [Theory]
     [InlineData(@"D:\tools\x.exe", @"C:\Users\a\Documents\report.docx", FileInterest.Document)]
     [InlineData(@"D:\tools\x.exe", @"D:\work\keys.kdbx", FileInterest.Document)]
+    [InlineData(@"C:\Users\a\x.exe", @"C:\Users\a\Documents\report.docx", FileInterest.Document)]
+    [InlineData(@"C:\Users\a\Downloads\x.exe", @"C:\Users\a\Downloads\report.docx", FileInterest.Document)]
     [InlineData(@"D:\tools\x.exe", @"D:\tools\help\readme.txt", FileInterest.None)]
     [InlineData(@"D:\tools\x.exe", @"D:\code\node_modules\p\license.txt", FileInterest.None)]
     [InlineData(@"D:\tools\x.exe", @"C:\Users\a\AppData\Local\app\log.txt", FileInterest.None)]

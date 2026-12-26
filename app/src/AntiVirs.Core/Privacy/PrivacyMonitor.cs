@@ -98,11 +98,11 @@ public sealed class PrivacyMonitor(Settings settings, AppData data) : IDisposabl
                 {
                     known.UnionWith(now.Select(u => u.Key));
                     AppData.Save(KnownFile, known);
-                    first = false;
                 }
                 before = sensors = now;
                 SensorsChanged?.Invoke();
             }
+            first = false;                                                  // what begins from now on is news, also when nothing was in use yet
             await Task.Delay(2000, cancel);
         }
     }

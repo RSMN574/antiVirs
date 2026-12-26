@@ -27,7 +27,8 @@ public static partial class SensorUsage
             now.UnionWith(FromPipeWire(pipewire.Output, ScanTargets.ProcessPath));
             known = true;
         }
-        if (Tool.Run("pactl", ["list", "source-outputs"], TimeSpan.FromSeconds(5)) is { Code: 0 } pulse)
+        // PipeWire answers for PulseAudio programs too. Asking both would list some of them twice, under different names.
+        else if (Tool.Run("pactl", ["list", "source-outputs"], TimeSpan.FromSeconds(5)) is { Code: 0 } pulse)
         {
             now.UnionWith(FromPulseAudio(pulse.Output, ScanTargets.ProcessPath));
             known = true;
@@ -62,7 +63,7 @@ public static partial class SensorUsage
     }
 
     /// <summary>They hold the devices on behalf of others.</summary>
-    private static readonly HashSet<string> Servers = new(StringComparer.Ordinal) { "pipewire", "wireplumber", "pulseaudio", "pipewire-pulse", "pipewire-media-session" };
+    private static readonly HashSet<string> Servers = new(StringComparer.Ordinal) { "pipewire", "wireplumber", "pulseaudio", "pipewire-pulse", "pipewire-media-session", "xdg-desktop-portal" };
 
     internal static HashSet<(Sensor, string)> FromPipeWire(string json, Func<int, string?> programOf)
     {
@@ -70,6 +71,11 @@ public static partial class SensorUsage
         try
         {
             using var dump = JsonDocument.Parse(json);
+            // The process belongs to the client that owns a stream; the stream itself often has only a name.
+            var clients = new Dictionary<string, JsonElement>();
+            foreach (var item in dump.RootElement.EnumerateArray())
+                if (item.TryGetProperty("id", out var id) && item.TryGetProperty("type", out var type) && type.ValueEquals("PipeWire:Interface:Client")
+                    && item.TryGetProperty("info", out var about) && about.ValueKind == JsonValueKind.Object && about.TryGetProperty("props", out var of) && of.ValueKind == JsonValueKind.Object) clients[id.GetRawText()] = of;
             foreach (var item in dump.RootElement.EnumerateArray())
             {
                 if (!item.TryGetProperty("info", out var info) || info.ValueKind != JsonValueKind.Object || !info.TryGetProperty("props", out var props) || props.ValueKind != JsonValueKind.Object) continue;
@@ -77,8 +83,13 @@ public static partial class SensorUsage
                 if (kind is not ("Stream/Input/Audio" or "Stream/Input/Video") || info.TryGetProperty("state", out var state) && state.ValueKind == JsonValueKind.String && state.GetString() != "running") continue;
                 if (IsMeter(Text(props, "stream.monitor"), Text(props, "stream.capture.sink"), Text(props, "media.name"))) continue;
                 var sensor = kind == "Stream/Input/Audio" ? Sensor.Microphone : Text(props, "media.role") == "Camera" ? Sensor.Camera : Sensor.Screen;
-                if (Who(Text(props, "application.process.id"), Text(props, "pipewire.access.portal.app_id"), Text(props, "application.process.binary"), Text(props, "application.name") ?? Text(props, "node.name"), programOf) is { } app)
-                    uses.Add((sensor, app));
+                var client = Text(props, "client.id") is { } owner && clients.TryGetValue(owner, out var found) ? found : (JsonElement?)null;
+                string? Of(string name) => Text(props, name) ?? (client is { } c ? Text(c, name) : null);
+                // This number comes from the kernel; a program can write anything into the others.
+                var real = client is { } own && int.TryParse(Text(own, "pipewire.sec.pid"), out var process) && programOf(process) is { } program && !Servers.Contains(Path.GetFileName(program)) ? program : null;
+                var app = Of("pipewire.access.portal.app_id") is { Length: > 0 } sandboxed ? sandboxed
+                    : real ?? Who(Of("application.process.id"), null, Of("application.process.binary"), Of("application.name") ?? Text(props, "node.name"), programOf);
+                if (app is not null) uses.Add((sensor, app));
             }
         }
         catch (JsonException) { }
