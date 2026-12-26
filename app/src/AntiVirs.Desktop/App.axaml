@@ -1,0 +1,125 @@
+<Application xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="using:AntiVirs.Desktop"
+             x:Class="AntiVirs.Desktop.App" Name="antiVirs" RequestedThemeVariant="Default">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="Page" Color="#F6F7F8" />
+                    <SolidColorBrush x:Key="Card" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="CardStroke" Color="#DFE3E6" />
+                    <SolidColorBrush x:Key="Muted" Color="#5A6670" />
+                    <SolidColorBrush x:Key="DangerText" Color="#B3261E" />
+                    <SolidColorBrush x:Key="WarningText" Color="#8F4E00" />
+                    <SolidColorBrush x:Key="GoodText" Color="#14694F" />
+                    <SolidColorBrush x:Key="QuietText" Color="#5A6670" />
+                    <!-- Selected rows and pressed buttons: the theme's own colours make the text on them hard to read. -->
+                    <SolidColorBrush x:Key="SystemControlHighlightListAccentLowBrush" Color="#D6EBE4" />
+                    <SolidColorBrush x:Key="SystemControlHighlightListAccentMediumBrush" Color="#CFE7DF" />
+                    <SolidColorBrush x:Key="SystemControlHighlightListAccentHighBrush" Color="#C9E3DA" />
+                    <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#125C4A" />
+                    <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#0E4A3B" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="Page" Color="#1B1E21" />
+                    <SolidColorBrush x:Key="Card" Color="#25292D" />
+                    <SolidColorBrush x:Key="CardStroke" Color="#363C41" />
+                    <SolidColorBrush x:Key="Muted" Color="#A9B4BD" />
+                    <SolidColorBrush x:Key="DangerText" Color="#FF9A94" />
+                    <SolidColorBrush x:Key="WarningText" Color="#F2B45C" />
+                    <SolidColorBrush x:Key="GoodText" Color="#6FD0B2" />
+                    <SolidColorBrush x:Key="QuietText" Color="#A9B4BD" />
+                    <SolidColorBrush x:Key="SystemControlHighlightListAccentLowBrush" Color="#1D433A" />
+                    <SolidColorBrush x:Key="SystemControlHighlightListAccentMediumBrush" Color="#1F473D" />
+                    <SolidColorBrush x:Key="SystemControlHighlightListAccentHighBrush" Color="#204A40" />
+                    <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#1A6E5A" />
+                    <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#155A4A" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+
+            <FontFamily x:Key="UiFont">avares://antivirs/Assets#Noto Sans TC</FontFamily>
+            <!-- Severity colours, the same as on Windows. White text on them is readable. -->
+            <SolidColorBrush x:Key="Danger" Color="#D13438" />
+            <SolidColorBrush x:Key="Warning" Color="#B25E00" />
+            <SolidColorBrush x:Key="Good" Color="#1E8A6E" />
+            <SolidColorBrush x:Key="Quiet" Color="#6C7882" />
+
+            <local:SeverityBrushConverter x:Key="SeverityBrush" />
+            <local:TextConverter x:Key="Text" />
+
+            <!-- 24 x 24, drawn with a line. -->
+            <StreamGeometry x:Key="Home">M3,11 L12,3 L21,11 M5.5,9.5 V20 H18.5 V9.5 M10,20 V14 H14 V20</StreamGeometry>
+            <StreamGeometry x:Key="Search">M10.5,3.5 A7,7 0 1 1 10.49,3.5 Z M15.6,15.6 L21,21</StreamGeometry>
+            <StreamGeometry x:Key="Alert">M12,3.5 L21.5,20 H2.5 Z M12,10 V14.5 M12,16.8 V17.4</StreamGeometry>
+            <StreamGeometry x:Key="Eye">M2,12 C5,7 8.5,5.2 12,5.2 C15.5,5.2 19,7 22,12 C19,17 15.5,18.8 12,18.8 C8.5,18.8 5,17 2,12 Z M12,9 A3,3 0 1 1 11.99,9 Z</StreamGeometry>
+            <StreamGeometry x:Key="Lock">M5.5,11 H18.5 V20.5 H5.5 Z M8.2,11 V7.8 A3.8,3.8 0 0 1 15.8,7.8 V11</StreamGeometry>
+            <StreamGeometry x:Key="Sliders">M3,7 H12.8 M17.2,7 H21 M15,4.8 A2.2,2.2 0 1 1 14.99,4.8 Z M3,17 H6.8 M11.2,17 H21 M9,14.8 A2.2,2.2 0 1 1 8.99,14.8 Z</StreamGeometry>
+            <StreamGeometry x:Key="Camera">M3,6.5 H15 V17.5 H3 Z M15,11 L21,7.5 V16.5 L15,13</StreamGeometry>
+            <StreamGeometry x:Key="Microphone">M9,6 A3,3 0 0 1 15,6 V11 A3,3 0 0 1 9,11 Z M5.5,11 A6.5,6.5 0 0 0 18.5,11 M12,17.5 V21 M8.5,21 H15.5</StreamGeometry>
+            <StreamGeometry x:Key="Screen">M3,5 H21 V16 H3 Z M8,20 H16 M12,16 V20</StreamGeometry>
+        </ResourceDictionary>
+    </Application.Resources>
+
+    <Application.Styles>
+        <FluentTheme>
+            <FluentTheme.Palettes>
+                <ColorPaletteResources x:Key="Light" Accent="#17705A" />
+                <ColorPaletteResources x:Key="Dark" Accent="#1F8069" />
+            </FluentTheme.Palettes>
+        </FluentTheme>
+        <Style Selector="Window">
+            <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Background" Value="{DynamicResource Page}" />
+        </Style>
+        <Style Selector="TextBlock.title">
+            <Setter Property="FontSize" Value="26" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="AutomationProperties.HeadingLevel" Value="1" />
+        </Style>
+        <Style Selector="TextBlock.section">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,28,0,8" />
+            <Setter Property="AutomationProperties.HeadingLevel" Value="2" />
+        </Style>
+        <Style Selector="TextBlock.muted">
+            <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style Selector="TextBlock.small"><Setter Property="FontSize" Value="12.5" /></Style>
+        <Style Selector="TextBlock.strong"><Setter Property="FontWeight" Value="SemiBold" /></Style>
+        <Style Selector="Border.panel">
+            <Setter Property="Background" Value="{DynamicResource Card}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource CardStroke}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="16" />
+        </Style>
+        <Style Selector="Border.tag">
+            <Setter Property="CornerRadius" Value="3" />
+            <Setter Property="Padding" Value="6,1" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Border.tag > TextBlock">
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+        <Style Selector="Path.icon">
+            <Setter Property="Width" Value="24" />
+            <Setter Property="Height" Value="24" />
+            <Setter Property="Stretch" Value="None" />
+            <Setter Property="RenderTransform" Value="scale(0.8)" />
+            <Setter Property="Stroke" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+            <Setter Property="StrokeThickness" Value="1.5" />
+            <Setter Property="StrokeLineCap" Value="Round" />
+            <Setter Property="StrokeJoin" Value="Round" />
+        </Style>
+        <Style Selector="ListBox.list">
+            <Setter Property="Background" Value="{DynamicResource Card}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource CardStroke}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+        </Style>
+    </Application.Styles>
+</Application>

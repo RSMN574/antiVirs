@@ -178,6 +178,7 @@ public sealed class AppServices : INotifyPropertyChanged, IDisposable
 
     private void OnAutostart(AutostartEntry entry, SignatureInfo signature)
     {
+        if (entry.IsOwn) return;
         var signer = signature.IsTrusted ? FileTrust.Origin(signature.Signer) : FileTrust.Doubt;
         History.Add("autostart", $"新增了開機自動執行：{entry.Name}", $"{entry.Command}（{signer}）");
         if (!signature.IsTrusted) Notify?.Invoke("新增了開機自動執行的程式", $"{entry.Name}\n{signer}", "home");

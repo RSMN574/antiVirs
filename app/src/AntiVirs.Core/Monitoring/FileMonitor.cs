@@ -67,6 +67,8 @@ public sealed class FileMonitor : IDisposable
     /// <summary>Too many changes at once lose events, so look at what changed recently instead.</summary>
     private void Recover(FileSystemWatcher watcher, Exception error)
     {
+        // On Linux /tmp always holds private folders of other users. The rest is still watched, and starting again would only meet them again.
+        if (error is UnauthorizedAccessException) return;
         log($"watcher {watcher.Path}: {error.Message}");
         if (SafeFile.IsWatchLimit(error)) { Limited(watcher.Path); return; }     // starting again would only fail again
         Task.Run(() =>

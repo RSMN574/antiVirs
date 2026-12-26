@@ -31,6 +31,27 @@ public sealed class LinuxMonitoringTests : IDisposable
         Assert.EndsWith("late.sh", found.Single().Path);
     }
 
+    /// <summary>/tmp always holds private folders of system services.</summary>
+    [Fact]
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    public async Task PrivateFoldersOfOthersDoNotStopTheRest()
+    {
+        var closed = Enumerable.Range(0, 5).Select(i => Path.Combine(box.Files, "closed" + i)).ToList();
+        foreach (var folder in closed) Directory.CreateDirectory(folder, UnixFileMode.None);
+        Directory.CreateDirectory(Path.Combine(box.Files, "open", "deep"));
+        try
+        {
+            var log = new ConcurrentQueue<string>();
+            var found = new ConcurrentQueue<string>();
+            using var monitor = new FileMonitor([box.Files], found.Enqueue, log.Enqueue);
+            await Task.Delay(1000);
+            box.Write("open/deep/new.sh", "echo");
+            Assert.True(await Linux.Until(() => found.Any(f => f.EndsWith("deep/new.sh")), 8), string.Join("\n", log));
+            Assert.Empty(log);
+        }
+        finally { foreach (var folder in closed) File.SetUnixFileMode(folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute); }
+    }
+
     /// <summary>Needs a low limit, which run-tests.sh sets inside a separate user namespace. The system is not touched.</summary>
     [FactWhen("ANTIVIRS_FEW_WATCHES")]
     public async Task RunningOutOfWatchesNamesTheFolder()

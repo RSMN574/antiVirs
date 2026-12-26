@@ -14,6 +14,7 @@
     <Using Include="Xunit" />
     <Compile Include="..\AntiVirs.Tests\TestSupport.cs" />
     <Compile Include="..\AntiVirs.Tests\SshTests.cs" />
+    <Compile Include="..\AntiVirs.Tests\AutostartTests.cs" />
     <ProjectReference Include="..\..\src\AntiVirs.Core\AntiVirs.Core.csproj" />
   </ItemGroup>
 </Project>

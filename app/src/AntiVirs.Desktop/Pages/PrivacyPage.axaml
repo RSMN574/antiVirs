@@ -1,0 +1,73 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:s="using:AntiVirs.Core.Services" xmlns:p="using:AntiVirs.Core.Privacy" xmlns:sc="using:AntiVirs.Core.Scanning" x:Class="AntiVirs.Desktop.Pages.PrivacyPage">
+    <Grid Margin="28,24,28,20" RowDefinitions="Auto,Auto,Auto,*">
+        <TextBlock Text="隱私" Classes="title" />
+        <Border Grid.Row="1" Classes="panel" Margin="0,12,0,14">
+            <StackPanel>
+                <TextBlock Name="NowTitle" Classes="strong" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                <ItemsControl Name="Now" Focusable="False" AutomationProperties.Name="正在使用的程式">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="s:UseRow"><TextBlock Text="{Binding NowText}" TextWrapping="Wrap" Margin="0,6,0,0" /></DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
+        <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,0,0,10" Spacing="20">
+            <RadioButton Name="ShowSensors" Content="相機、麥克風與螢幕" IsChecked="True" IsCheckedChanged="Switch" />
+            <RadioButton Name="ShowUploads" Content="讀取文件並上傳" />
+        </StackPanel>
+
+        <Grid Name="SensorPane" Grid.Row="3" RowDefinitions="Auto,*,Auto">
+            <TextBlock Classes="muted" Margin="0,0,0,10" Text="Linux 不保留使用紀錄，所以這裡只有 antiVirs 執行期間看到的。來源不明的程式不一定有問題，但值得確認。" />
+            <TextBlock Name="NoUses" Grid.Row="1" Classes="muted" Margin="0,8" />
+            <ListBox Name="Uses" Grid.Row="1" Classes="list" SelectionChanged="Selected" AutomationProperties.Name="使用紀錄">
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="s:UseRow">
+                        <DockPanel Margin="0,3">
+                            <Path Classes="icon" Data="{Binding Sensor, Converter={StaticResource Text}}" Margin="0,0,14,0" VerticalAlignment="Center" />
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding When}" Classes="muted" TextWrapping="NoWrap" VerticalAlignment="Center" Margin="16,0,0,0" />
+                            <StackPanel>
+                                <WrapPanel>
+                                    <TextBlock Text="{Binding Name}" Classes="strong" Margin="0,0,8,0" />
+                                    <Border Classes="tag" Background="{StaticResource Warning}" IsVisible="{Binding Unsigned}">
+                                        <TextBlock Text="{x:Static sc:FileTrust.ShortDoubt}" />
+                                    </Border>
+                                </WrapPanel>
+                                <TextBlock Text="{Binding Detail}" Classes="muted small" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </DockPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+            <WrapPanel Name="UseActions" Grid.Row="2" Margin="0,14,0,0">
+                <Button Name="ScanUseButton" Content="掃描這個程式" Click="ScanUse" Margin="0,0,8,0" />
+                <Button Name="ShowUseButton" Content="開啟檔案位置" Click="ShowUse" />
+            </WrapPanel>
+        </Grid>
+
+        <Grid Name="UploadPane" Grid.Row="3" RowDefinitions="Auto,*,Auto" IsVisible="False">
+            <TextBlock Name="Mode" Classes="muted" Margin="0,0,0,10" />
+            <TextBlock Name="NoUploads" Grid.Row="1" Classes="muted" Margin="0,8" Text="開啟程式之後，還沒有發現這種情況。" />
+            <ListBox Name="Uploads" Grid.Row="1" Classes="list" SelectionChanged="Selected" AutomationProperties.Name="讀取文件並上傳的程式">
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="p:UploadFinding">
+                        <StackPanel Margin="0,4">
+                            <WrapPanel>
+                                <Border Classes="tag" Margin="0,0,8,0" Background="{Binding Level, Converter={StaticResource SeverityBrush}}">
+                                    <TextBlock Text="{Binding Level, Converter={StaticResource Text}}" />
+                                </Border>
+                                <TextBlock Text="{Binding Title}" Classes="strong" TextWrapping="Wrap" />
+                            </WrapPanel>
+                            <TextBlock Text="{Binding Program}" TextWrapping="Wrap" Margin="0,3" />
+                            <TextBlock Text="{Binding Converter={StaticResource Text}, ConverterParameter=files}" Classes="muted small" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+            <WrapPanel Name="UploadActions" Grid.Row="2" Margin="0,14,0,0">
+                <Button Name="ScanUploadButton" Content="掃描這個程式" Click="ScanUpload" Margin="0,0,8,0" />
+                <Button Name="ShowUploadButton" Content="開啟檔案位置" Click="ShowUpload" Margin="0,0,8,0" />
+                <Button Name="TrustButton" Content="不再提醒這個程式" Click="Trust" />
+            </WrapPanel>
+        </Grid>
+    </Grid>
+</UserControl>
