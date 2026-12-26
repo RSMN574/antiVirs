@@ -4,7 +4,7 @@
 
 **Open-source antivirus companion and infostealer forensics for Windows**
 
-Real-time file checks · quarantine you control · your installed software matched against known-exploited vulnerabilities, refreshed every hour
+Real-time file checks · quarantine you control · your installed software matched against regularly updated data on known-exploited vulnerabilities
 
 [![CI](https://github.com/RSMN574/antiVirs/actions/workflows/ci.yml/badge.svg)](https://github.com/RSMN574/antiVirs/actions/workflows/ci.yml)
 [![Vulnerability feed](https://github.com/RSMN574/antiVirs/actions/workflows/feed.yml/badge.svg)](https://github.com/RSMN574/antiVirs/actions/workflows/feed.yml)
@@ -50,7 +50,7 @@ Download the zip from [Releases](https://github.com/RSMN574/antiVirs/releases/la
 
 ## Where the data comes from
 
-A GitHub Actions workflow rebuilds the data every hour and the app checks for a new copy every hour. GitHub may start scheduled jobs late.
+A GitHub Actions workflow is scheduled to rebuild the data every hour, but GitHub often starts it late: expect a new copy every few hours. The app checks for one every hour.
 
 | Source | Used for |
 |---|---|

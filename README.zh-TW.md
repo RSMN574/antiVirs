@@ -4,7 +4,7 @@
 
 **開放原始碼的 Windows 防毒輔助程式與資訊竊取程式鑑識工具**
 
-即時檢查新檔案 · 由你決定的隔離區 · 每小時更新漏洞資料，找出電腦裡該更新的軟體
+即時檢查新檔案 · 由你決定的隔離區 · 持續更新漏洞資料，找出電腦裡該更新的軟體
 
 [![CI](https://github.com/RSMN574/antiVirs/actions/workflows/ci.yml/badge.svg)](https://github.com/RSMN574/antiVirs/actions/workflows/ci.yml)
 [![漏洞資料](https://github.com/RSMN574/antiVirs/actions/workflows/feed.yml/badge.svg)](https://github.com/RSMN574/antiVirs/actions/workflows/feed.yml)
@@ -50,7 +50,7 @@
 
 ## 資料來源
 
-GitHub Actions 每小時重新整理資料，程式每小時檢查一次有沒有新版。GitHub 的排程有時會延遲。
+GitHub Actions 排定每小時重新整理資料，但 GitHub 常常延後執行，實際大約每幾小時更新一次。程式每小時檢查一次有沒有新版。
 
 | 來源 | 用途 |
 |---|---|
