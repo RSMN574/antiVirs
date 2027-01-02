@@ -1,0 +1,57 @@
+{
+ "schema": 1,
+ "generated": "2027-01-02T15:20:12Z",
+ "counts": {
+  "cves": 48740,
+  "kev": 174,
+  "products": 0
+ },
+ "sources": {
+  "kev": "2026.12.31",
+  "epss": "2027-01-02",
+  "linux": "2027-01-02T15:20:12Z",
+  "problems": []
+ },
+ "files": {
+  "ubuntu-22.04.json.gz": {
+   "sha256": "ddbb35565401c62954a5e216af62808e44fc7d5c91be83ca748d599a27e54daf",
+   "size": 1645750
+  },
+  "ubuntu-24.04.json.gz": {
+   "sha256": "51cc88f57e323edfb6b4870ae0981e75709c8bbd80e5cdf9fe5a5ea1365abf96",
+   "size": 1628441
+  },
+  "ubuntu-25.10.json.gz": {
+   "sha256": "a816ebcc85a2f663d7092022227031d2f2b662aa459e210d0dfc5f2536912267",
+   "size": 119962
+  },
+  "ubuntu-26.04.json.gz": {
+   "sha256": "432c7b298bff05b747a1cebbb598df85fb98c1f3079c560120d8193f5d129507",
+   "size": 920860
+  },
+  "ubuntu-26.10.json.gz": {
+   "sha256": "ceef5ba455e43e681dc79a54f8f833f294aee97b3b1a16829d05f197c9108044",
+   "size": 224514
+  },
+  "debian-12.json.gz": {
+   "sha256": "158e1ac11361f4ce2260902f1d0769111705f901949374111c998a3ffa61d832",
+   "size": 1713087
+  },
+  "debian-13.json.gz": {
+   "sha256": "a9b532c7db0630852d9c36b8ba68360777fd44a88e1ce7275792dc64310504a5",
+   "size": 1641834
+  },
+  "debian-14.json.gz": {
+   "sha256": "1f7813807c4371d2bf208a8066faa6db8c29907e0023b91bb13e9c36bc1649c5",
+   "size": 1971569
+  },
+  "debian-sid.json.gz": {
+   "sha256": "f22b432d19b4fdccfc923d8e289bf37fe201638bbea1fa74860fa9bd4a2df74f",
+   "size": 2053599
+  },
+  "rules.json": {
+   "sha256": "ba36d60fa9dad9eddf2e964522c27f91291b24cc63137bac185dcdc08cd06343",
+   "size": 5097
+  }
+ }
+}

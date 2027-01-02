@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "version": "2026.12.25",
+  "_comment": "Content rules. Every group must reach its 'min' number of matching patterns. Patterns are case-insensitive regexes, tested against the text of the file (ASCII and UTF-16). 'malicious' is a verdict; 'suspicious' only adds score.",
+  "hashes": [
+    {"sha256": "275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f", "name": "EICAR-Test-File"}
+  ],
+  "rules": [
+    {
+      "id": "stealer-browser-exfil",
+      "name": "瀏覽器密碼資料加上外傳通道",
+      "verdict": "suspicious", "score": 45, "types": ["pe", "script"],
+      "groups": [
+        {"min": 2, "any": ["\\\\Login Data", "\\\\Local State", "cookies\\.sqlite", "logins\\.json", "key4\\.db", "\\\\Web Data", "os_crypt"]},
+        {"min": 1, "any": ["api\\.telegram\\.org/bot", "discord(app)?\\.com/api/webhooks/", "api\\.gofile\\.io", "steamcommunity\\.com/profiles/\\d{17}"]}
+      ]
+    },
+    {
+      "id": "stealer-wallet-sweep",
+      "name": "同時搜尋多種加密貨幣錢包與瀏覽器資料",
+      "verdict": "suspicious", "score": 40, "types": ["pe", "script"],
+      "groups": [
+        {"min": 4, "any": ["\\\\Exodus", "\\\\Electrum", "\\\\atomic\\\\", "wallet\\.dat", "nkbihfbeogaeaoehlefnkodbefgpgknn", "bfnaelmomeimhlpmgjnjophhpkkoljpa", "\\\\Ledger Live", "\\\\Coinomi"]},
+        {"min": 1, "any": ["\\\\Login Data", "\\\\Local State", "logins\\.json", "\\\\Telegram Desktop\\\\tdata"]}
+      ]
+    },
+    {
+      "id": "script-download-run",
+      "name": "腳本從網路下載內容並直接執行",
+      "verdict": "suspicious", "score": 35, "types": ["script"],
+      "groups": [
+        {"min": 1, "any": ["\\b(irm|iwr|curl|wget|Invoke-WebRequest|Invoke-RestMethod)\\b[^\\r\\n]{0,300}\\|\\s*(iex|Invoke-Expression)\\b", "\\b(iex|Invoke-Expression)\\b[^\\r\\n]{0,80}(DownloadString|DownloadData|\\birm\\b|\\biwr\\b)", "mshta(\\.exe)?[\"']?\\s+[\"']?https?://"]}
+      ]
+    },
+    {
+      "id": "script-hidden-encoded",
+      "name": "隱藏視窗並執行編碼過的 PowerShell 指令",
+      "verdict": "suspicious", "score": 35, "types": ["script", "shortcut"],
+      "groups": [
+        {"min": 1, "any": ["-w(indowstyle)?\\s+(h|hidden|1)\\b"]},
+        {"min": 1, "any": ["-e(nc|ncodedcommand)?\\s+[A-Za-z0-9+/=]{60,}", "FromBase64String\\("]}
+      ]
+    },
+    {
+      "id": "script-disable-defender",
+      "name": "腳本關閉或繞過 Defender",
+      "verdict": "suspicious", "score": 40, "types": ["script"],
+      "groups": [
+        {"min": 1, "any": ["Set-MpPreference[^\\r\\n]{0,200}-Disable\\w+\\s+(\\$true|1)", "Add-MpPreference[^\\r\\n]{0,200}-Exclusion(Path|Process|Extension)", "amsiInitFailed"]}
+      ]
+    },
+    {
+      "id": "script-persist-run-key",
+      "name": "腳本把自己加入開機自動執行",
+      "verdict": "suspicious", "score": 25, "types": ["script"],
+      "groups": [
+        {"min": 1, "any": ["CurrentVersion\\\\Run\\b", "schtasks(\\.exe)?[\"']?\\s+/create", "Register-ScheduledTask"]},
+        {"min": 1, "any": ["%?(APPDATA|TEMP|LOCALAPPDATA)%?", "\\$env:(APPDATA|TEMP|LOCALAPPDATA|PUBLIC)"]}
+      ]
+    },
+    {
+      "id": "shortcut-runs-interpreter",
+      "name": "捷徑啟動指令直譯器並帶有網址",
+      "verdict": "suspicious", "score": 50, "types": ["shortcut"],
+      "groups": [
+        {"min": 1, "any": ["powershell", "mshta", "cmd\\.exe", "wscript", "rundll32"]},
+        {"min": 1, "any": ["https?://", "\\\\\\\\[^\\\\\\s]+@(SSL|\\d+)\\\\"]}
+      ]
+    }
+  ]
+}
